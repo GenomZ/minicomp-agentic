@@ -1,0 +1,969 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Race guide · Agentic Grand Prix</title>
+<style>
+  :root {
+    --bg: #f6f4ee; --card: #ffffff; --ink: #15171c; --soft: #5b606b; --line: #dcd7cb;
+    --accent: #f47230; --blue: #257de0; --deep: #0e3d7e; --red: #dc3c3d; --green: #0a8f2a;
+    --road: #e9e6de; --mono: ui-monospace, "Cascadia Code", Consolas, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #24262b; overflow: hidden;
+    font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; color: var(--ink); }
+  #stage { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; background: var(--bg);
+    transform-origin: center; overflow: hidden; }
+  .slide { position: absolute; inset: 0; padding: 56px 72px 64px; opacity: 0; visibility: hidden;
+    transition: opacity .35s ease; }
+  .slide.on { opacity: 1; visibility: visible; }
+  .kicker { font-size: 17px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); font-weight: 700; margin-bottom: 10px; }
+  h1 { font-size: 78px; line-height: 1.02; margin: 0 0 18px; letter-spacing: -.02em; }
+  h2 { font-size: 46px; line-height: 1.1; margin: 0 0 22px; letter-spacing: -.015em; max-width: 1080px; }
+  p, li { font-size: 25px; line-height: 1.42; }
+  p { margin: 0 0 14px; }
+  .lead { font-size: 29px; color: var(--soft); max-width: 900px; }
+  .soft { color: var(--soft); }
+  .small { font-size: 19px; }
+  code, pre, .mono { font-family: var(--mono); }
+  pre { margin: 0; font-size: 16.5px; line-height: 1.5; white-space: pre-wrap; }
+  pre.dark { background: #15171c; color: #e9e6dd; border-radius: 12px; padding: 16px 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; }
+  .row { display: flex; gap: 28px; }
+  .grow { flex: 1; min-width: 0; }
+  canvas { display: block; }
+  .big { font-size: 64px; font-weight: 750; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1; }
+  .tag { display: inline-block; font-size: 15px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+  .tag.code { background: #e4edf9; color: var(--deep); }
+  .tag.model { background: #fde6d9; color: #a8430f; }
+  ul.clean { list-style: none; padding: 0; margin: 0; }
+  ul.clean li { padding: 9px 0 9px 34px; position: relative; }
+  ul.clean li::before { content: ""; position: absolute; left: 4px; top: 22px; width: 14px; height: 4px; border-radius: 2px; background: var(--accent); }
+  button { font: inherit; }
+  .btn { font-size: 18px; padding: 8px 16px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+  .btn:hover { border-color: var(--ink); }
+  .btn.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .hl { color: #ffb38a; } .dim { color: #8d929c; } .ok { color: #8fd6a0; }
+  .acc { color: var(--accent); }
+  @keyframes rise { to { opacity: 1; transform: none; } }
+  .up { opacity: 0; transform: translateY(10px); }
+  .slide.on .up { animation: rise .5s ease forwards; }
+
+  /* chrome */
+  #bar { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--accent); transition: width .3s ease; }
+  #count { position: absolute; right: 26px; bottom: 18px; font-size: 15px; color: var(--soft); font-variant-numeric: tabular-nums; }
+  #nav { position: absolute; left: 26px; bottom: 14px; display: flex; gap: 6px; opacity: .55; }
+  #nav button { width: 34px; height: 28px; border: 1px solid var(--line); border-radius: 7px; background: transparent; cursor: pointer; color: var(--soft); font-size: 15px; }
+  #nav button:hover { opacity: 1; color: var(--ink); border-color: var(--ink); }
+  #notes { position: absolute; left: 72px; right: 72px; bottom: 52px; background: #15171c; color: #f1efe9; border-radius: 12px;
+    padding: 14px 20px; font-size: 19px; line-height: 1.45; display: none; z-index: 5; }
+  #notes.on { display: block; }
+  aside.notes { display: none; }
+
+  /* the rules */
+  .stat { padding: 14px 20px; margin-bottom: 12px; }
+  .stat .big { font-size: 40px; }
+  .stat span { display: block; font-size: 17.5px; color: var(--soft); margin-top: 5px; line-height: 1.3; }
+  .may h3 { margin: 0 0 6px; font-size: 16px; text-transform: uppercase; letter-spacing: .08em; color: var(--soft); font-weight: 600; }
+  .may li { font-size: 21.5px; padding-top: 6px; padding-bottom: 6px; }
+  .may li::before { top: 19px; }
+  .may.no li::before { background: var(--red); }
+  .may.yes li::before { background: var(--green); }
+
+  /* clickable row of cards */
+  .pipe { display: flex; gap: 10px; align-items: stretch; margin: 6px 0 16px; }
+  .part { flex: 1; background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 12px 8px 11px; text-align: center;
+    cursor: pointer; transition: transform .25s, border-color .25s, box-shadow .25s; position: relative; }
+  .part b { display: block; font-size: 22px; margin-bottom: 4px; }
+  .part i { display: block; font-style: normal; font-size: 15px; font-weight: 700; color: var(--accent); margin-bottom: 2px; }
+  .part span { font-size: 15px; color: var(--soft); display: block; line-height: 1.25; }
+  .part.on { border-color: var(--ink); transform: translateY(-6px); box-shadow: 0 10px 0 -4px var(--accent); }
+  .part.brain { background: #fff4ec; }
+  .part:not(:last-child)::after { content: "\203A"; position: absolute; right: -11px; top: 50%; transform: translateY(-58%); font-size: 26px; color: var(--soft); z-index: 2; }
+  .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .three .card { padding: 16px 20px; min-height: 150px; }
+  .three h3 { margin: 0 0 6px; font-size: 16px; text-transform: uppercase; letter-spacing: .08em; color: var(--soft); font-weight: 600; }
+  .three p { font-size: 22px; margin: 0; line-height: 1.35; }
+
+  /* you should see */
+  .see { border-left: 6px solid var(--green); padding: 12px 18px; margin-bottom: 10px; }
+  .see h3 { margin: 0 0 4px; font-size: 16px; text-transform: uppercase; letter-spacing: .08em; color: var(--soft); font-weight: 600; }
+  .see p { font-size: 20px; margin: 0; line-height: 1.38; }
+  .see .mono { font-size: 16.5px; }
+  .see.warn { border-left-color: var(--accent); }
+
+  /* four looks */
+  .four { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .four .card { padding: 14px 20px; }
+  .four .mono { font-size: 19px; font-weight: 600; color: var(--deep); }
+  .four p { font-size: 19.5px; margin: 6px 0 0; line-height: 1.36; }
+  .four p.soft b { color: var(--ink); font-weight: 650; }
+
+  /* the routine */
+  .move { display: flex; gap: 14px; align-items: baseline; padding: 9px 14px; border-radius: 12px; border: 2px solid transparent; transition: background .25s, border-color .25s; }
+  .move b { font-size: 30px; color: var(--accent); width: 26px; font-variant-numeric: tabular-nums; }
+  .move div { font-size: 22px; line-height: 1.3; }
+  .move div span { display: block; font-size: 17.5px; color: var(--soft); }
+  .move.on { background: var(--card); border-color: var(--ink); }
+
+  /* the sweep chart */
+  #sweep text { fill: var(--ink); font-size: 15px; }
+  #sweep .axis { fill: var(--soft); font-size: 14.5px; }
+  #sweep .grid { stroke: #e4e0d6; stroke-width: 1; }
+  #sweep .curve { fill: none; stroke: #9db9dc; stroke-width: 2; }
+  #sweep .hit { fill: transparent; cursor: pointer; }
+  #tip { position: absolute; background: #15171c; color: #fff; font-size: 15.5px; padding: 7px 11px; border-radius: 8px; pointer-events: none;
+    opacity: 0; transition: opacity .15s; white-space: nowrap; z-index: 6; }
+  .key { display: inline-flex; align-items: center; gap: 7px; font-size: 16px; color: var(--soft); margin-right: 18px; }
+  .key i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+
+  /* tables */
+  table.guard { border-collapse: collapse; width: 100%; font-size: 21px; }
+  table.guard th { text-align: left; font-size: 16px; text-transform: uppercase; letter-spacing: .08em; color: var(--soft); padding: 6px 14px; font-weight: 600; }
+  table.guard td { padding: 10px 14px; border-top: 1px solid var(--line); }
+  table.guard td.mono { font-size: 19px; }
+  table.guard.tight td { padding: 8px 14px; font-size: 20px; }
+  .verdict { opacity: 0; } .slide.on .verdict { animation: rise .45s ease forwards; }
+
+  /* results side by side */
+  .trio { display: flex; gap: 12px; }
+  .trio .card { flex: 1; padding: 14px 16px; }
+  .trio .big { font-size: 36px; }
+  .trio span { display: block; font-size: 16px; color: var(--soft); line-height: 1.3; }
+  .trio span.top { margin-bottom: 6px; } .trio span.bot { margin-top: 6px; }
+
+  /* the result card */
+  #cardMock { background: #fff; border: 1px solid var(--line); border-radius: 10px; display: flex; align-items: center; padding: 10px 6px 10px 2px; box-shadow: 0 6px 18px rgba(21,23,28,.08); }
+  #cardMock .txt { width: 240px; }
+  #cardMock .who { font-size: 25px; font-weight: 750; }
+  #cardMock .tr { font-size: 13.5px; color: var(--soft); margin-bottom: 20px; }
+  #cardMock .time { font-size: 46px; font-weight: 750; letter-spacing: -.02em; line-height: 1; }
+  #cardMock .cl { font-size: 13.5px; color: var(--soft); margin: 4px 0 18px; }
+  #cardMock .ln { font-size: 12.5px; color: var(--soft); line-height: 1.6; } #cardMock .ln b { color: var(--ink); font-weight: 500; }
+  .tick { display: flex; gap: 12px; align-items: flex-start; font-size: 20px; line-height: 1.35; padding: 6px 0; cursor: pointer; }
+  .tick i { flex: none; width: 24px; height: 24px; border: 2px solid var(--soft); border-radius: 6px; margin-top: 1px; position: relative; transition: background .2s, border-color .2s; }
+  .tick.done i { background: var(--green); border-color: var(--green); }
+  .tick.done i::after { content: ""; position: absolute; left: 7px; top: 2px; width: 6px; height: 12px; border: solid #fff; border-width: 0 3px 3px 0; transform: rotate(45deg); }
+  .tick.done { color: var(--soft); }
+
+  /* where the time is */
+  .gain { display: grid; grid-template-columns: 330px 1fr; gap: 6px 18px; align-items: center; }
+  .gain .name { font-size: 20.5px; line-height: 1.25; } .gain .name span { display: block; font-size: 16px; color: var(--soft); }
+  .gain .lane { height: 34px; position: relative; }
+  .gain .fill { position: absolute; left: 0; top: 4px; bottom: 4px; width: 0; background: var(--blue); border-radius: 0 4px 4px 0; transition: width .8s cubic-bezier(.2,.8,.2,1); }
+  .gain .fill.maybe { background: #a9c8ee; }
+  .gain .val { position: absolute; top: 4px; font-size: 19px; font-weight: 650; font-variant-numeric: tabular-nums; transition: left .8s cubic-bezier(.2,.8,.2,1); white-space: nowrap; }
+
+  /* recipes */
+  .recipe pre.dark { font-size: 14.6px; line-height: 1.48; }
+  .recipe .why p { font-size: 21px; line-height: 1.4; }
+  .recipe .why li { font-size: 20.5px; padding-top: 6px; padding-bottom: 6px; }
+  .recipe .why li::before { top: 19px; }
+  .file { font-family: var(--mono); font-size: 16px; color: var(--soft); margin-bottom: 6px; }
+  .five { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .five .card { padding: 18px 18px 16px; }
+  .five b { display: block; font-size: 21px; line-height: 1.25; margin: 12px 0 10px; }
+  .five span { display: block; font-size: 17px; line-height: 1.38; color: var(--soft); }
+  .five pre { font-size: 14.5px; margin-top: 10px; background: #15171c; color: #e9e6dd; border-radius: 8px; padding: 8px 10px; }
+  .qa { background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--blue); border-radius: 12px; padding: 9px 18px; margin-bottom: 9px; }
+  .qa span { display: block; font-size: 16px; color: var(--soft); }
+  .qa b { font-size: 21px; font-weight: 650; }
+  .qa.race { border-left-color: var(--accent); }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- 1 -->
+  <section class="slide" id="sTitle">
+    <div class="row" style="height:100%; align-items:center">
+      <div style="width:500px">
+        <div class="kicker">Agentic Grand Prix · race guide</div>
+        <h1>Your driver,<br>step by step</h1>
+        <p class="lead">What to do for the competition, how to test your ideas, and where to dig deeper.</p>
+      </div>
+      <div class="grow"><canvas id="cvTitle" style="width:636px;height:540px"></canvas></div>
+    </div>
+    <aside class="notes">This deck is the guide for the competition. Part 1 is seven steps that everybody does, all in notebook 6, all with knobs. Part 2, "going deeper", is optional: small edits in the files of driver/. The car on the right is the default driver on the race track. Keys: arrows to move, N for these notes, F for full screen.</aside>
+  </section>
+
+  <!-- 2 -->
+  <section class="slide" id="sRules">
+    <div class="kicker">The competition</div>
+    <h2>The job: the fastest clean lap on <span class="mono" style="font-size:40px">grand_prix</span></h2>
+    <div class="row">
+      <div style="width:300px">
+        <div class="card stat up" style="animation-delay:.1s"><div class="big">1590 m</div><span>one lap, 10 corners</span></div>
+        <div class="card stat up" style="animation-delay:.3s"><div class="big">8 laps</div><span>in one session, at most. The best clean one counts.</span></div>
+        <div class="card stat up" style="animation-delay:.5s"><div class="big">+5 s</div><span>for a crash, and that lap does not count</span></div>
+      </div>
+      <div class="grow">
+        <div class="row" style="gap:16px">
+          <div class="card grow may yes up" style="animation-delay:.7s"><h3>Yours to change</h3>
+            <ul class="clean">
+              <li>the model: any</li>
+              <li>every knob in <code>CONFIG</code></li>
+              <li>every file in <code>driver/</code></li>
+              <li>sessions: as many as you like</li>
+            </ul></div>
+          <div class="card grow may no up" style="animation-delay:.9s"><h3>Hands off</h3>
+            <ul class="clean">
+              <li>the folder <code>racekit/</code>: car, track and clock are the same for everybody</li>
+              <li>more than 8 laps in a session</li>
+            </ul></div>
+        </div>
+        <p class="up" style="animation-delay:1.2s; margin-top:20px; font-size:23px">You enter by posting your <b>result card</b> in the Slack channel. A faster card replaces your old one.</p>
+        <p class="small soft up" style="animation-delay:1.4s">Second, smaller prize: the fastest clean lap with the model at the wheel (the tick driver).</p>
+      </div>
+    </div>
+    <aside class="notes">These are the rules from notebook 6. Dwell on the left column: only a lap without a crash counts, so a session that crashes eight times has no result at all. And on the green card: you are allowed to change the code of the driver, not only the knobs.</aside>
+  </section>
+
+  <!-- 3 -->
+  <section class="slide" id="sRoute">
+    <div class="kicker">The route</div>
+    <h2 style="margin-bottom:14px">Seven steps from the first run to your card</h2>
+    <div class="pipe" id="routePipe"></div>
+    <div class="three">
+      <div class="card"><h3>You do</h3><p id="routeDo"></p></div>
+      <div class="card"><h3>Where</h3><p id="routeWhere" style="font-size:20.5px"></p></div>
+      <div class="card" style="border-left:6px solid var(--green)"><h3>Done when</h3><p id="routeDone"></p></div>
+    </div>
+    <p class="soft" style="margin-top:20px; font-size:23px">Everything happens in <span class="mono" style="font-size:21px">06_race_day.ipynb</span>. Steps 1 to 4 need no model.<br>Want more after step 7? The second half of this deck: going deeper.</p>
+    <p class="small soft">click a step, or press 1 to 7</p>
+    <aside class="notes">The whole competition on one slide. Each of the next slides is one of these steps: the cell to run, and what you should see. Steps 1 to 4 run with the built-in rule brain in about a second per session, so nobody is blocked by a slow or missing model.</aside>
+  </section>
+
+  <!-- 4 -->
+  <section class="slide" id="sCheck">
+    <div class="kicker">Step 1 · check</div>
+    <h2 style="margin-bottom:16px">Does everything run?</h2>
+    <div class="row">
+      <div style="width:600px">
+<pre class="dark" style="font-size:15.5px"><span class="dim"># a terminal, in the course folder</span>
+.venv\Scripts\activate
+jupyter lab                <span class="dim"># or open the folder in VS Code</span>
+
+<span class="dim"># 06_race_day.ipynb, the first cell. Add llm to the import.</span>
+from racekit import get_track, show<span class="hl">, llm</span>
+from driver import CONFIG, drive_session
+
+track = get_track("grand_prix")
+print(track)
+show.track(track)
+
+<span class="hl">llm.check("ollama:llama3.1:8b")</span>     <span class="dim"># your model</span></pre>
+      </div>
+      <div class="grow">
+        <div class="card see up" style="animation-delay:.2s"><h3>You should see</h3><p class="mono">Track('grand_prix', 1590 m, 10 corners)</p><p>and a picture of the track with T1 to T10.</p></div>
+        <div class="card see up" style="animation-delay:.6s"><h3>You should see</h3><p class="mono">READY  ollama:llama3.1:8b answered ...</p><p>The first answer of a local model can take a minute.</p></div>
+        <div class="card see warn up" style="animation-delay:1s"><h3>If you see NOT READY</h3><p>Read the rest of the line: it says what is missing. Is Ollama running? Is the model pulled? Is the key in <span class="mono">.env</span>?</p><p style="margin-top:6px">No model yet? Go on. Steps 2 to 4 do not need one.</p></div>
+      </div>
+    </div>
+    <aside class="notes">Two minutes. The environment was set up on day 1, so this is only a check. On macOS and Linux the first line is: source .venv/bin/activate. Model names are in the README: ollama:..., lmstudio:..., minimax:MiniMax-M3, anthropic:claude-haiku-5-5. Keys go into the file .env, never into a notebook.</aside>
+  </section>
+
+  <!-- 5 -->
+  <section class="slide" id="sBase">
+    <div class="kicker">Step 2 · baseline</div>
+    <h2 style="margin-bottom:16px; font-size:42px; max-width:none">Run the default driver once. Write the number down.</h2>
+    <div class="row">
+      <div style="width:540px">
+<pre class="dark"><span class="dim"># the cell "Your driver"</span>
+my_config = dict(CONFIG,
+    name=<span class="hl">"Ada"</span>,       <span class="dim"># goes on your card</span>
+    model="fake",     <span class="dim"># the rule: no waiting</span>
+)
+
+session = drive_session(track, my_config)</pre>
+        <p class="small soft" style="margin-top:14px"><span class="mono">my_config</span> is a copy of <span class="mono">CONFIG</span> with your changes. Every knob you do not mention keeps its default.</p>
+        <div class="card" style="border-left:6px solid var(--accent); padding:14px 20px; margin-top:8px">
+          <div class="row" style="align-items:center; gap:18px"><div class="big" style="font-size:52px">44.47 s</div><div class="small soft">the time to beat.<br>Everybody starts here.</div></div>
+        </div>
+      </div>
+      <div class="grow">
+        <p class="small" style="margin-bottom:8px"><b>You should see</b></p>
+<pre class="dark" id="baseOut" style="font-size:15.5px; height:372px"></pre>
+      </div>
+    </div>
+    <aside class="notes">One second. The rule brain adds 0.03 to every corner after a clean lap, so the session climbs from 0.80 to 1.01 in eight laps. Everybody gets exactly 44.47 s, because the rule brain is not random. If somebody sees another number, a file in the folder was changed.</aside>
+  </section>
+
+  <!-- 6 -->
+  <section class="slide" id="sRead">
+    <div class="kicker">Step 3 · read</div>
+    <h2 style="margin-bottom:18px">A lap time says that it got faster.<br>These four say why.</h2>
+    <div class="four">
+      <div class="card up" style="animation-delay:.1s"><div class="mono">show.session(session)</div>
+        <p>The lap times, and the speed the brain chose for every corner, lap by lap.</p>
+        <p class="soft"><b>Look for</b> a corner that stays slow while the others go up.</p></div>
+      <div class="card up" style="animation-delay:.3s"><div class="mono">show.thought(session, lap=3)</div>
+        <p>What the brain read after lap 3, what it answered, what the guard changed.</p>
+        <p class="soft"><b>Look for</b> an answer that does not fit the text it was given.</p></div>
+      <div class="card up" style="animation-delay:.5s"><div class="mono">show.replay(session.best)</div>
+        <p>The lap as an animation, with a slider to go back and forth.</p>
+        <p class="soft"><b>Look for</b> the place where the car runs out of road.</p></div>
+      <div class="card up" style="animation-delay:.7s"><div class="mono">show.compare({"old": a.best, "new": b.best})</div>
+        <p>The speed along the lap, for up to four laps in one chart.</p>
+        <p class="soft"><b>Look for</b> the stretch where one line is above the other.</p></div>
+    </div>
+    <aside class="notes">Run all four on the baseline session now, so the pictures are familiar before the tuning starts. show.thought is the important one once a real model is the brain: it shows the exact text the model got and its exact answer. In show.compare, a and b are two sessions.</aside>
+  </section>
+
+  <!-- 7 -->
+  <section class="slide" id="sLab">
+    <div class="kicker">How to test an idea</div>
+    <h2 style="margin-bottom:16px">One change, one run, one line in your table</h2>
+    <div class="row">
+      <div style="width:640px">
+<pre class="dark" style="font-size:15px"><span class="dim"># a new cell: your lab bench</span>
+table = []
+
+def experiment(label, **changes):
+    config = dict(<span class="hl">my_config</span>, **changes)
+    session = drive_session(track, config, quiet=True)
+    best = session.best.time if session.best else None
+    crashed = sum(1 for lap in session.laps if lap.crashes)
+    table.append((label, best, crashed))
+    print(f"{label:&lt;22} best {best} s | crashed laps {crashed}")
+    return session
+
+experiment("baseline")
+experiment("line 0.8", <span class="hl">line=0.8</span>)</pre>
+<pre class="dark" style="font-size:15px; margin-top:10px"><span class="ok">baseline               best 44.47 s | crashed laps 0
+line 0.8               best 43.65 s | crashed laps 0</span></pre>
+      </div>
+      <div class="grow" id="moves">
+        <div class="move"><b>1</b><div>Predict.<span>What will this change do?</span></div></div>
+        <div class="move"><b>2</b><div>Change one knob.<span>Not three. One.</span></div></div>
+        <div class="move"><b>3</b><div>Run it.<span>With a real model: run it twice.</span></div></div>
+        <div class="move"><b>4</b><div>Compare with your best so far.<span>Best lap, and crashed laps.</span></div></div>
+        <div class="move"><b>5</b><div>Keep it or undo it.<span>Faster and clean? Put it into <code>my_config</code>.</span></div></div>
+      </div>
+    </div>
+    <aside class="notes">This is the experiment function from notebook 4, with one difference: it starts from my_config, not from CONFIG. So every knob you decide to keep goes into my_config, and the next experiment builds on it. Both output lines on the slide are real. The table is yours to sort and to show in the debrief.</aside>
+  </section>
+
+  <!-- 8 -->
+  <section class="slide" id="sHands">
+    <div class="kicker">Step 4 · hands</div>
+    <h2 style="margin-bottom:14px">Three knobs, no model, one second per run</h2>
+    <div class="row">
+      <div style="width:420px">
+        <div style="display:flex; gap:8px; margin-bottom:14px" id="knobTabs">
+          <button class="btn" data-k="line">line</button><button class="btn" data-k="lookahead">lookahead</button><button class="btn" data-k="start_speed">start_speed</button>
+        </div>
+        <div class="card" style="padding:16px 20px; min-height:306px">
+          <p id="knobWhat" style="font-size:21.5px; margin-bottom:12px"></p>
+<pre class="dark" id="knobCode" style="font-size:14.5px; padding:12px 14px"></pre>
+          <p id="knobRead" style="font-size:20px; margin:12px 0 0"></p>
+        </div>
+        <p class="small soft" style="margin-top:12px">Knobs work together. After every win, test the other knobs again.</p>
+      </div>
+      <div class="grow" style="position:relative">
+        <div style="margin-bottom:2px"><span class="key"><i style="background:var(--blue)"></i>every lap clean</span><span class="key"><i style="background:var(--red)"></i>some laps crashed</span><span class="key">lower is faster</span></div>
+        <svg id="sweep" viewBox="0 0 680 396" width="680" height="396"></svg>
+        <p class="small soft" style="margin:0">best clean lap of a session on <span class="mono">grand_prix</span> · rule brain · the other knobs at their defaults</p>
+        <div id="tip"></div>
+      </div>
+    </div>
+    <aside class="notes">Every point is a real session of the course code. Click through the three knobs and ask for a prediction first. line: more road is faster until there is no room left for a mistake. lookahead: flat, then a cliff. start_speed: the rule brain needs all eight laps to climb from 0.80, and a brave start crashes more than it gains. Then the sentence at the bottom left: these curves were measured with the other knobs at their defaults. Change one knob and the curve of another can move. That is for the students to find.</aside>
+  </section>
+
+  <!-- 9 -->
+  <section class="slide" id="sBrain">
+    <div class="kicker">Step 5 · brain</div>
+    <h2 style="margin-bottom:16px">Swap in a model. Then make it prove itself.</h2>
+    <div class="row">
+      <div style="width:560px">
+<pre class="dark" style="font-size:15.5px">MODEL = <span class="hl">"ollama:llama3.1:8b"</span>
+my_config["model"] = MODEL
+
+<span class="dim"># once with the radio on: read what it says</span>
+session = drive_session(track, my_config)
+show.thought(session, lap=3)
+
+<span class="dim"># then the duel, on the same knobs</span>
+experiment("rule brain", model="fake")
+experiment("my model")
+experiment("my model again")</pre>
+        <ul class="clean" style="margin-top:10px">
+          <li style="font-size:20px; padding-top:5px; padding-bottom:5px">The radio lines must say <span class="mono" style="font-size:18px">radio (model)</span>. If they say <span class="mono" style="font-size:18px">(fake)</span>, the model failed and the rule drove that lap.</li>
+          <li style="font-size:20px; padding-top:5px; padding-bottom:5px">A session is 7 model answers: a minute or two with a local model.</li>
+        </ul>
+      </div>
+      <div class="grow">
+        <p class="small" style="margin-bottom:8px"><b>Our test</b> <span class="soft">· default knobs · llama3.1:8b on a laptop graphics card</span></p>
+        <div class="trio">
+          <div class="card up" style="animation-delay:.2s"><span class="top">rule brain</span><div class="big">44.47</div><span class="bot">0 crashed laps</span></div>
+          <div class="card up" style="animation-delay:.6s; background:#fff4ec"><span class="top">model, run 1</span><div class="big">44.82</div><span class="bot">1 crashed lap</span></div>
+          <div class="card up" style="animation-delay:1s; background:#fff4ec"><span class="top">model, run 2</span><div class="big">44.32</div><span class="bot">1 crashed lap</span></div>
+        </div>
+        <p class="up" style="animation-delay:1.5s; margin-top:20px; font-size:23px">The same config gave two different results: <b>one run is an anecdote.</b></p>
+        <p class="up" style="animation-delay:1.9s; font-size:23px">And the rule that a child could follow is a real opponent. Your model has to earn its seat.</p>
+      </div>
+    </div>
+    <aside class="notes">The three numbers are real sessions on the race track. Run 1 lost to the rule, run 2 beat it, with nothing changed in between. So: always two runs before you believe a result, and always the rule brain on the same knobs as the opponent. If the model cannot be reached, the driver prints a line starting with "! model problem" and the rule decides that lap, so a session can look fine while the model never answered.</aside>
+  </section>
+
+  <!-- 10 -->
+  <section class="slide" id="sMind">
+    <div class="kicker">Step 6 · what the brain knows</div>
+    <h2 style="margin-bottom:14px">Six knobs around the model. One at a time.</h2>
+    <div class="card" style="padding:12px 18px">
+      <table class="guard tight">
+        <tr><th style="width:270px">knob</th><th style="width:330px">try</th><th>then look at</th></tr>
+        <tr class="verdict" style="animation-delay:.1s"><td class="mono">memory_laps</td><td class="mono">0 · 3 · 6</td><td><span class="mono" style="font-size:18px">show.session</span>: the same crash twice?</td></tr>
+        <tr class="verdict" style="animation-delay:.3s"><td class="mono">awareness</td><td class="mono">True · False</td><td><span class="mono" style="font-size:18px">show.thought</span>: what is missing in the text now?</td></tr>
+        <tr class="verdict" style="animation-delay:.5s"><td class="mono">max_step</td><td class="mono">0.03 · 0.10 · 0.30</td><td>the radio lines: how often did the guard step in?</td></tr>
+        <tr class="verdict" style="animation-delay:.7s"><td class="mono">start_speed</td><td class="mono">0.80 · 0.90 · 0.95</td><td>on which lap does the best time come?</td></tr>
+        <tr class="verdict" style="animation-delay:.9s"><td class="mono">persona</td><td>careful · reckless · champion</td><td>crashed laps against best lap</td></tr>
+        <tr class="verdict" style="animation-delay:1.1s"><td class="mono">temperature, thinking</td><td class="mono">0 · 1.0 &nbsp; True</td><td>two runs each: how different are they?</td></tr>
+      </table>
+    </div>
+<pre class="dark" style="font-size:15.5px; margin-top:12px; padding:10px 20px">experiment("memory 0", memory_laps=0)        <span class="dim"># the model is already in my_config</span>
+experiment("memory 6", memory_laps=6)</pre>
+    <p class="small soft" style="margin-top:10px; font-size:17.5px"><span class="mono">temperature</span> works for local models only. <span class="mono">thinking</span> works for some models only, for example qwen3, and is slower.</p>
+    <aside class="notes">This is part B of notebook 4, now on the race track. Each run costs a minute or two, so predict while you wait and write the prediction down. The lesson of this step is in the right column: do not only compare lap times, open show.thought and read what the model was told and what it answered. The three personas are in notebook 4.</aside>
+  </section>
+
+  <!-- 11 -->
+  <section class="slide" id="sRace">
+    <div class="kicker">Step 7 · race</div>
+    <h2 style="margin-bottom:14px">Final session, card, post</h2>
+    <div class="row">
+      <div style="width:520px">
+<pre class="dark" style="font-size:15px">my_config = dict(CONFIG,
+    name="Ada",
+    model=MODEL,
+    <span class="hl">line=..., start_speed=...,</span>   <span class="dim"># your best knobs</span>
+    laps=8,                        <span class="dim"># at most 8</span>
+)
+session = drive_session(track, my_config)
+show.card(session)</pre>
+        <div class="card see" style="margin-top:10px; padding:9px 16px"><h3>You should see</h3><p class="mono" style="font-size:15.5px">saved: ...\results\Ada_grand_prix.png</p></div>
+        <div id="ticks" style="margin-top:4px">
+          <div class="tick"><i></i><div>The big number is black. Red means a crash: it does not count.</div></div>
+          <div class="tick"><i></i><div>Your name is on the card.</div></div>
+          <div class="tick"><i></i><div>The PNG from <span class="mono" style="font-size:18px">results/</span> is in the Slack channel.</div></div>
+        </div>
+      </div>
+      <div class="grow">
+        <div id="cardMock">
+          <canvas id="cvCard" style="width:340px;height:270px"></canvas>
+          <div class="txt">
+            <div class="who">Ada</div><div class="tr">track: grand_prix</div>
+            <div class="time">44.47 s</div><div class="cl">clean lap</div>
+            <div class="ln"><b>brain: fake</b><br>mode: once per lap (8 laps), best was lap 8<br>line 0.5 &nbsp;lookahead 0.8 &nbsp;start speed 0.8<br>memory 3 laps &nbsp;awareness on &nbsp;max step 0.1</div>
+          </div>
+        </div>
+        <p class="small soft" style="margin-top:12px">The card of the default driver. Yours shows your name, your time, your model and your knobs.</p>
+        <p style="font-size:21.5px; margin-top:10px">Not happy? Run another session. Only your fastest card counts.</p>
+      </div>
+    </div>
+    <aside class="notes">The card shows the best clean lap of the session, the model and the knobs. It does not show changes to the code, so ask people who edited files in driver/ to add one line to their post saying what they changed: it makes the debrief much better. A model is a little random, so the same config can give a faster card on the next run. That is part of the game.</aside>
+  </section>
+
+  <!-- 12 -->
+  <section class="slide" id="sWhere">
+    <div class="kicker">Part 2 · going deeper</div>
+    <h2 style="margin-bottom:12px">Knobs first. Then open the files.</h2>
+    <p class="lead" style="font-size:24px; margin-bottom:16px; max-width:1100px">Every part of the driver is one short file in <span class="mono" style="font-size:22px">driver/</span>. Before you start: this is where we found time on <span class="mono" style="font-size:22px">grand_prix</span>, starting from 44.47 s.</p>
+    <div class="card" style="padding:16px 24px">
+      <div class="gain" id="gain">
+        <div class="name">The three knobs of the hands<span>step 4, no code</span></div><div class="lane"><div class="fill" data-w="1.35"></div><div class="val" data-w="1.35">1.3 s</div></div>
+        <div class="name">One line in <span class="mono" style="display:inline; font-size:18px; color:var(--ink)">hands.py</span><span>the racing line may go closer to the edge</span></div><div class="lane"><div class="fill" data-w="0.2"></div><div class="val" data-w="0.2">0.2 s more</div></div>
+        <div class="name">A different speed for every corner<span>the brain's job. We found it by hand.</span></div><div class="lane"><div class="fill maybe" data-w="0.4"></div><div class="fill" data-w="0.2"></div><div class="val" data-w="0.4">0.2 to 0.4 s more</div></div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:14px; gap:16px">
+      <div class="card grow up" style="animation-delay:.9s; padding:14px 20px; border-left:6px solid var(--accent)"><p style="font-size:21px; margin:0"><b>A model against the rule, same knobs:</b> from 1 s slower to 0.1 s faster. The difference was two lines of the text that we give the model.</p></div>
+      <div class="card up" style="animation-delay:1.2s; width:420px; padding:14px 20px"><p style="font-size:21px; margin:0">Most of the time is in <b>how the car is driven</b>. The brain decides whether you get there in 8 laps without a crash.</p></div>
+    </div>
+    <aside class="notes">All numbers are measured with the course code. Knobs: the best setting of line, lookahead and start_speed we found with the rule brain is about 1.3 s faster than the defaults. One changed line in hands.py gave about 0.2 s more. Different speeds per corner: we searched by hand, far more than 8 laps, and found 0.2 to 0.4 s that no brain of ours reaches in a session. The orange card is the result of the awareness recipe later in this deck: with the stock hints llama3.1:8b lost about 1 s to the rule brain on tuned knobs (three runs), with two edited hints it won by about 0.1 s (two runs).</aside>
+  </section>
+
+  <!-- 13 -->
+  <section class="slide" id="sMap">
+    <div class="kicker">Going deeper · the map</div>
+    <h2 style="margin-bottom:14px">Six files. What could you change?</h2>
+    <div class="pipe" id="mapPipe"></div>
+    <div class="row" style="gap:16px">
+      <div class="card grow" style="min-height:236px; padding:18px 24px">
+        <div class="file" id="mapFile"></div>
+        <ul class="clean" id="mapIdeas"></ul>
+      </div>
+      <div class="card" style="width:330px; padding:18px 22px">
+        <div class="small soft">to see the effect you need</div>
+        <p id="mapNeed" style="font-size:22px; margin:4px 0 14px"></p>
+        <div class="small soft">in this deck</div>
+        <p id="mapRecipe" style="font-size:22px; margin:4px 0 0"></p>
+      </div>
+    </div>
+    <p class="small soft" style="margin-top:14px">click a part, or press 1 to 6 · the files have 40 to 90 lines each</p>
+    <aside class="notes">An overview before the recipes. The five ideas from the end of notebook 4 are all here, plus one for the hands. The files are short on purpose: read the one you want to change from top to bottom first, it takes five minutes. Ideas without a recipe are open: nobody has tried them.</aside>
+  </section>
+
+  <!-- 14 -->
+  <section class="slide" id="sSafe">
+    <div class="kicker">Going deeper · first</div>
+    <h2>Before you edit a file</h2>
+    <div class="five" style="margin-top:22px">
+      <div class="card up" style="animation-delay:.1s"><div class="big acc">1</div><b>Python loads a file only once.</b><span>Put these two lines into the first cell. Or restart the kernel after every edit.</span>
+<pre>%load_ext autoreload
+%autoreload 2</pre></div>
+      <div class="card up" style="animation-delay:.3s"><div class="big acc">2</div><b>Test on <code style="font-size:19px">school</code> with the rule brain.</b><span>You know the number: 31.28 s. A change to the text for the model must not move it. A change to the hands must.</span></div>
+      <div class="card up" style="animation-delay:.5s"><div class="big acc">3</div><b>One edit at a time. Mark it <code style="font-size:19px"># NEW</code>.</b><span>Then you can find it, explain it and undo it. Keep a copy of the file you change.</span></div>
+      <div class="card up" style="animation-delay:.7s"><div class="big acc">4</div><b>Hands off <code style="font-size:19px">racekit/</code>.</b><span>And a session stays at 8 laps. Everything in <code>driver/</code> is yours.</span></div>
+    </div>
+    <p class="lead up" style="margin-top:26px; animation-delay:1.1s; max-width:1100px; font-size:25px">Then the same routine as with a knob: predict, one change, run, compare with your best.</p>
+    <aside class="notes">Number 1 is the classic trap: you edit brain.py, run the cell again, and nothing changes, because the notebook still has the old file in memory. With autoreload the next cell you run uses the edited file. Number 2 is a free test: the rule brain does not read the text, so after an edit to the instructions or the hints the school session must still give 31.28 s. If it gives an error or another number, the edit broke something.</aside>
+  </section>
+
+  <!-- 15 -->
+  <section class="slide recipe" id="sHints">
+    <div class="kicker">Going deeper · awareness.py</div>
+    <h2 style="margin-bottom:14px">The brain is as brave as your hints</h2>
+    <div class="row">
+      <div class="why" style="width:480px">
+        <p>Awareness ends with one hint per corner. A model takes them seriously. Our last hint said <b>"leave it"</b>, and the model parked two corners at 0.93. The rule brain cannot read. It kept pushing to 1.01 and won.</p>
+        <p class="small" style="margin:12px 0 8px"><b>Our test</b> <span class="soft">· llama3.1:8b · line 0.8 · start_speed 0.9</span></p>
+        <div class="trio">
+          <div class="card"><span class="top">stock hints</span><div class="big">44.55</div><span class="bot">then 44.65, 44.77</span></div>
+          <div class="card"><span class="top">rule brain</span><div class="big">43.62</div><span class="bot">reads no hints</span></div>
+          <div class="card" style="background:#fff4ec"><span class="top">edited hints</span><div class="big">43.50</div><span class="bot">then 43.57</span></div>
+        </div>
+      </div>
+      <div class="grow">
+        <div class="file">driver/awareness.py · describe_lap · the last two hints</div>
+<pre class="dark"><span class="dim"># before
+elif c["edge"] &gt; 1.5:
+    hint = "... still room on the road: small steps up only (0.02)"
+else:
+    hint = "at the limit and close to the edge: leave it"</span>
+
+<span class="dim"># after</span>
+elif c["edge"] &gt; <span class="hl">0.5</span>:                              <span class="hl"># NEW</span>
+    hint = (<span class="hl">"tyres at the limit, still on the road: "
+            "keep going up in small steps (0.02)"</span>)
+else:
+    hint = <span class="hl">"very close to the edge: leave it"</span>       <span class="hl"># NEW</span></pre>
+        <p class="small soft" style="margin-top:12px">Find your own: run <span class="mono">show.thought(session, lap=5)</span> and read the hints as if you were the model. Which sentence would stop you?</p>
+      </div>
+    </div>
+    <aside class="notes">This is rule 2 of every agent: the model knows only what you write to it, and it believes what you write. Our stock hints are careful on purpose. With tuned hands the careful hints cost the model about a second against a rule that ignores them. The numbers are real sessions, and with a model every number moves a little from run to run. Other things to tell the brain: which corner has the most grip to spare, or a different advice for the last two laps.</aside>
+  </section>
+
+  <!-- 16 -->
+  <section class="slide recipe" id="sPrompt">
+    <div class="kicker">Going deeper · brain.py</div>
+    <h2 style="margin-bottom:14px">The instructions: say it your way</h2>
+    <div class="row">
+      <div class="why" style="width:440px">
+        <p><span class="mono" style="font-size:19px">LAP_RULES</span> is the text every model gets before the situation. Things to try:</p>
+        <ul class="clean">
+          <li>Give it a plan: explore early, play safe at the end.</li>
+          <li>Explain a number in your own words.</li>
+          <li>Make it shorter. Small models lose the thread.</li>
+        </ul>
+        <div class="card see warn" style="margin-top:12px"><h3>Three traps</h3>
+          <p>Keep <span class="mono">{max_step:.2f}</span>: code fills it in.</p>
+          <p>Every other brace is doubled: <span class="mono">{{ }}</span>.</p>
+          <p>Keep the names <span class="mono">speeds</span>, <span class="mono">note</span>, <span class="mono">say</span>: code reads them.</p></div>
+      </div>
+      <div class="grow">
+        <div class="file">driver/brain.py</div>
+<pre class="dark">LAP_RULES = """You are the brain of a racing car. ...
+<span class="dim">...</span>
+A speed may change by at most <span class="ok">{max_step:.2f}</span> per lap. ...
+<span class="hl">Plan: in the first laps take big steps where grip is
+spare. When a corner crashed, go back to its last
+clean speed.</span>
+Answer with ONE JSON object and nothing else, ...
+<span class="ok">{{</span>"speeds": <span class="ok">{{</span>"T1": 0.95, "T2": 0.90<span class="ok">}}</span>, "note": "...", "say": "..."<span class="ok">}}</span>"""</pre>
+        <div class="file" style="margin-top:12px">check it before you drive</div>
+<pre class="dark">from driver import brain
+print(brain.LAP_RULES.format(max_step=0.10))</pre>
+        <p class="small soft" style="margin-top:10px">You should see your text with <span class="mono">0.10</span> in it and single braces. A <span class="mono">KeyError</span> means a brace is not doubled.</p>
+      </div>
+    </div>
+    <aside class="notes">The persona knob is the first line of the instructions; this is the rest. The print line is the quick test: it shows the text exactly as the model will get it. Then one session and show.thought to see whether the model does what the new sentence asks. Whether a new text is faster depends on the model, so nobody can promise a number here: run it twice and compare with your best.</aside>
+  </section>
+
+  <!-- 17 -->
+  <section class="slide recipe" id="sGuard">
+    <div class="kicker">Going deeper · guard.py</div>
+    <h2 style="margin-bottom:14px">The guard: never the same crash twice</h2>
+    <div class="row">
+      <div class="why" style="width:400px">
+        <p>Awareness tells the brain: "stay below 1.04, it crashed there before". A model can ignore a sentence. It cannot ignore code.</p>
+        <p><span class="mono" style="font-size:18px">memory.limits(corner, 99)</span> gives two numbers for a corner: the highest speed that was clean, and the lowest speed that crashed.</p>
+        <div class="card see" style="margin-top:12px"><h3>Test it</h3>
+          <p class="mono" style="font-size:14.5px">guard.check_speeds({"T3": 1.06},<br>&nbsp;&nbsp;{"T3": 1.01}, 0.10, {"T3": 1.04})</p>
+          <p class="mono" style="font-size:14.5px; margin-top:6px; color:var(--green)">({'T3': 1.01},<br>&nbsp;['T3: wanted 1.06, allowed 1.01'])</p></div>
+      </div>
+      <div class="grow">
+        <div class="file">driver/guard.py · check_speeds</div>
+<pre class="dark">def check_speeds(proposal, current, max_step<span class="hl">, crashed_at=None</span>):
+    <span class="dim">...</span>
+        allowed = min(max(wanted, <span class="dim">...</span>), <span class="dim">...</span>, HIGHEST)
+        <span class="hl">ban = (crashed_at or {}).get(corner)     # NEW
+        if ban is not None and allowed &gt; ban - 0.03:
+            allowed = ban - 0.03                 # NEW</span>
+        if abs(allowed - wanted) &gt; 1e-9:
+            <span class="dim">...</span></pre>
+        <div class="file" style="margin-top:12px">driver/lap_driver.py · in the loop, at the line marked GUARD</div>
+<pre class="dark"><span class="hl">crashed_at = {c: session.memory.limits(c, 99)[1] for c in speeds}</span>
+speeds, changed = guard.check_speeds(answer["speeds"], speeds,
+                                     config["max_step"]<span class="hl">, crashed_at</span>)</pre>
+      </div>
+    </div>
+    <p class="small soft" style="margin-top:12px">This does not make a lap faster. It stops the brain from spending one of its 8 laps on a crash it already had.</p>
+    <aside class="notes">Rule 3 of every agent: the model proposes, code decides. Here the guard gets a memory. Two files change: guard.py takes one more input, and lap_driver.py passes it in. The test line on the left is real output. Be honest about the effect: with the rule brain and the default knobs nothing changes, because that session has no crash. It pays off with a model that keeps trying the same speed again.</aside>
+  </section>
+
+  <!-- 18 -->
+  <section class="slide recipe" id="sCarry">
+    <div class="kicker">Going deeper · lap_driver.py</div>
+    <h2 style="margin-bottom:14px">Start the next session where this one stopped</h2>
+    <div class="row">
+      <div class="why" style="width:420px">
+        <p>Every session starts at 0.80 in every corner and spends most of its 8 laps climbing. Start from the speeds of your best lap, and all 7 decisions go into the last tenths.</p>
+        <div class="card see"><h3>You should see · rule brain, default knobs</h3>
+          <p class="mono" style="font-size:15px">lap 1:  44.47 s  clean<br>lap 2:  57.97 s  crash in T3, T10<br>lap 3:  58.15 s  crash in T2, T4<br>...</p></div>
+        <p style="margin-top:10px">Lap 1 is the best lap of the first session. Then the rule pushes every corner at once and crashes 7 times. <b>This needs a brain that explores with care.</b></p>
+      </div>
+      <div class="grow">
+        <div class="file">driver/lap_driver.py · drive_session · the first speeds</div>
+<pre class="dark"><span class="hl">start = config.get("start_speeds") or {}                   # NEW</span>
+speeds = {corner["id"]: <span class="hl">start.get(corner["id"],</span> config["start_speed"]<span class="hl">)</span>
+          for corner in track.corners}</pre>
+        <div class="file" style="margin-top:12px">your notebook</div>
+<pre class="dark">first = drive_session(track, my_config)
+
+again = dict(my_config, <span class="hl">start_speeds=first.best.speeds</span>)
+second = drive_session(track, again)</pre>
+        <p class="small soft" style="margin-top:12px">The memory starts empty in every session: the second session does not know where the first one crashed. That is the next thing you could build, in <span class="mono">memory.py</span>.</p>
+      </div>
+    </div>
+    <aside class="notes">This is the memory idea from the end of notebook 4. The output on the left is real, and it is a good lesson: more laps do not help a brain that takes the same step in every corner. A model with good hints, or a rule that changes one or two corners at a time, can use the extra laps. Instructor: the rules allow this, since any change in driver/ and any number of sessions are allowed. It does stretch the idea of an 8-lap session, so decide before the race whether you want it and tell the class.</aside>
+  </section>
+
+  <!-- 19 -->
+  <section class="slide recipe" id="sRule">
+    <div class="kicker">Going deeper · brain.py</div>
+    <h2 style="margin-bottom:14px">A better rule: can plain code beat your model?</h2>
+    <div class="row">
+      <div class="why" style="width:440px">
+        <p><span class="mono" style="font-size:19px">fake_lap_brain</span> is the rule brain. Ours adds 0.03 everywhere. This one takes big steps first and small steps near the limit.</p>
+        <div class="trio" style="margin:12px 0">
+          <div class="card"><span class="top">our rule</span><div class="big">44.47</div><span class="bot">best on lap 8</span></div>
+          <div class="card" style="background:#fff4ec"><span class="top">this rule</span><div class="big">44.42</div><span class="bot">best on lap 6</span></div>
+          <div class="card" style="border-style:dashed"><span class="top">found by hand</span><div class="big">44.07</div><span class="bot">same car, same knobs</span></div>
+        </div>
+        <p>Earlier, not faster: every corner still gets the same speed. The 44.07 has <b>different speeds in different corners</b>. <span class="mono" style="font-size:18px">facts</span> has what a rule needs for that: <span class="mono" style="font-size:18px">grip_used</span> and <span class="mono" style="font-size:18px">edge</span>, per corner.</p>
+      </div>
+      <div class="grow">
+        <div class="file">driver/brain.py · fake_lap_brain · the loop</div>
+<pre class="dark">for corner, speed in speeds.items():
+    crashed = facts["corners"][corner]["crashed"]
+    <span class="hl">if crashed:
+        step = -0.04              # NEW: back off
+    elif speed &lt; 0.96:
+        step = 0.08               # NEW: far from the limit
+    else:
+        step = 0.02               # NEW: close to it
+    new[corner] = round(speed + step, 3)</span></pre>
+        <p class="small soft" style="margin-top:12px">These four lines replace the line <span class="mono">new[corner] = round(speed - 0.08 if crashed else ...)</span>. The rest of the function stays. The number on <span class="mono">school</span> changes too: 31.35 s.</p>
+      </div>
+    </div>
+    <aside class="notes">All three numbers are on grand_prix with the default knobs. The new rule reaches the limit two laps earlier and then has two laps left that it wastes, because it still treats all corners alike. The dashed card is the target: we raised single corners by hand, over many more than 8 laps, until nothing got faster. Which corners, the students should find themselves. A rule that reads grip_used and edge per corner is exactly what the awareness hints do in words for the model.</aside>
+  </section>
+
+  <!-- 20 -->
+  <section class="slide recipe" id="sDrive">
+    <div class="kicker">Going deeper · hands.py</div>
+    <h2 style="margin-bottom:14px">The hands: how close to the edge?</h2>
+    <div class="row">
+      <div class="why" style="width:470px">
+        <p>The brain decides one number per corner. How that number becomes a path, a braking point and a steering angle is decided here, in plain code.</p>
+        <p class="small" style="margin:12px 0 8px"><b>Measured</b> <span class="soft">· rule brain · default knobs</span></p>
+        <div class="trio">
+          <div class="card"><span class="top">school</span><div class="big" style="font-size:30px">31.28 → 31.18</div></div>
+          <div class="card"><span class="top">grand_prix</span><div class="big" style="font-size:30px">44.47 → 44.30</div></div>
+        </div>
+        <p style="margin-top:12px">The braver your <span class="mono" style="font-size:18px">line</span> knob, the more this matters, both ways: with <span class="mono" style="font-size:18px">line=1.0</span> and no distance at all, every lap crashes.</p>
+      </div>
+      <div class="grow">
+        <div class="file">driver/hands.py · racing_line</div>
+<pre class="dark"><span class="dim"># before: the path stays 1.0 m away from the edge of the road
+room = line * (track.half - 1.0)</span>
+
+room = line * (track.half - <span class="hl">0.5</span>)       <span class="hl"># NEW: 0.5 m</span></pre>
+        <div class="card" style="margin-top:14px; padding:14px 20px">
+          <div class="small soft" style="margin-bottom:4px">more to try in this file</div>
+          <ul class="clean">
+            <li style="font-size:19.5px; padding-top:4px; padding-bottom:4px">A different <span class="mono" style="font-size:17px">line</span> for tight and for wide corners.</li>
+            <li style="font-size:19.5px; padding-top:4px; padding-bottom:4px">A <span class="mono" style="font-size:17px">lookahead</span> that changes with the speed.</li>
+            <li style="font-size:19.5px; padding-top:4px; padding-bottom:4px"><span class="mono" style="font-size:17px">braking</span> in <span class="mono" style="font-size:17px">speed_plan</span>: we tried 1.0 for 0.9. No gain.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <aside class="notes">This is the one recipe that needs no model at all, so everybody can try it in a minute: change one number, restart or autoreload, run the school session, see 31.18. It is also the first place to look for a big gain, because all of the lap is driven by this file. The first two ideas in the list are untested. The third one we did test, and it did nothing: also a result.</aside>
+  </section>
+
+  <!-- 21 -->
+  <section class="slide" id="sEnd">
+    <div class="row" style="height:100%; align-items:center; gap:40px">
+      <div style="width:470px">
+        <div class="kicker">Your turn</div>
+        <h1 style="font-size:60px">Open<br><span class="mono" style="font-size:40px; color:var(--accent)">06_race_day.ipynb</span></h1>
+        <p class="lead" style="margin-top:20px; font-size:25px">Baseline first. One change at a time.<br>Post the card when a lap is clean and faster.</p>
+        <p class="small soft" style="margin-top:22px">Working with a coding agent? Point it at the folder <span class="mono">driver/</span>, say what you want to try, and test its edit like your own.</p>
+      </div>
+      <div class="grow">
+        <div class="qa up" style="animation-delay:.1s"><span>Steps 1 and 2</span><b>Check the setup. Run the default driver: 44.47 s.</b></div>
+        <div class="qa up" style="animation-delay:.3s"><span>Step 3</span><b>Read the session: session, thought, replay, compare.</b></div>
+        <div class="qa up" style="animation-delay:.5s"><span>Step 4</span><b>Tune the hands: line, lookahead, start_speed.</b></div>
+        <div class="qa up" style="animation-delay:.7s"><span>Steps 5 and 6</span><b>Swap in a model. Tune what it knows. Run it twice.</b></div>
+        <div class="qa race up" style="animation-delay:.9s"><span>Step 7</span><b>Final session, card, Slack.</b></div>
+        <div class="qa up" style="animation-delay:1.2s; border-left-color:var(--ink)"><span>Going deeper</span><b>Hints, instructions, guard, memory, a better rule, the hands.</b></div>
+      </div>
+    </div>
+    <aside class="notes">Leave this slide up while people work. The left side is the routine, the right side is the order. Remind them of the two habits that decide most results: the rule brain as the opponent on the same knobs, and two runs before you believe a model.</aside>
+  </section>
+
+  <div id="notes"></div>
+  <div id="nav"><button id="prev" aria-label="previous">&#8249;</button><button id="next" aria-label="next">&#8250;</button></div>
+  <div id="count"></div>
+  <div id="bar"></div>
+</div>
+
+<script>
+/* the race track, the default session with the built-in rule brain, and three knob sweeps: all real output of the course code */
+const D = {"track":{"left":[[138.9,6.0],[141.9,6.0],[144.9,6.0],[147.9,6.0],[150.9,6.0],[153.9,6.0],[156.9,6.1],[159.9,6.1],[162.9,6.1],[165.8,6.1],[168.8,6.2],[171.8,6.2],[174.8,6.3],[177.8,6.3],[180.8,6.4],[183.8,6.4],[186.8,6.5],[189.8,6.6],[192.8,6.6],[195.8,6.7],[198.7,6.8],[201.7,6.9],[204.7,7.0],[207.7,7.1],[210.7,7.2],[213.7,7.3],[216.7,7.4],[219.6,7.6],[222.6,7.7],[225.6,7.9],[228.6,8.0],[231.6,8.2],[234.5,8.4],[237.5,8.6],[240.5,8.8],[243.4,9.0],[246.4,9.2],[249.4,9.4],[252.3,9.7],[255.3,9.9],[258.3,10.2],[261.2,10.5],[264.2,10.8],[267.1,11.1],[270.1,11.4],[273.0,11.8],[275.9,12.2],[278.8,12.6],[281.8,13.0],[284.7,13.4],[287.6,13.9],[290.4,14.4],[293.3,15.0],[296.1,15.6],[298.9,16.2],[301.7,16.9],[304.5,17.7],[307.2,18.5],[309.8,19.4],[312.3,20.4],[314.8,21.5],[317.4,22.7],[319.8,24.0],[322.2,25.4],[324.5,26.9],[326.8,28.5],[329.0,30.1],[331.1,31.9],[333.2,33.7],[335.1,35.6],[337.0,37.6],[338.8,39.7],[340.5,41.9],[342.2,44.1],[343.7,46.4],[345.1,48.7],[346.5,51.2],[347.8,53.6],[349.0,56.2],[350.1,58.7],[351.1,61.3],[352.0,64.0],[352.9,66.7],[353.6,69.4],[354.4,72.2],[355.0,74.9],[355.5,77.6],[355.9,80.4],[356.2,83.1],[356.4,85.8],[356.5,88.6],[356.4,91.2],[356.2,93.9],[355.9,96.5],[355.4,99.1],[354.8,101.7],[354.0,104.1],[353.0,106.5],[351.8,108.9],[350.6,111.1],[349.1,113.3],[347.5,115.4],[345.8,117.3],[343.9,119.2],[342.0,121.0],[339.9,122.7],[337.7,124.3],[335.4,125.8],[333.0,127.3],[330.6,128.6],[328.2,129.8],[325.7,130.8],[323.2,131.8],[320.7,132.5],[318.2,133.2],[315.6,133.6],[313.0,133.9],[310.4,134.0],[307.8,133.9],[305.2,133.7],[302.6,133.3],[300.0,132.7],[297.5,132.0],[295.0,131.1],[292.5,130.1],[290.0,128.9],[287.6,127.6],[285.3,126.3],[282.8,124.7],[280.0,122.9],[277.2,121.3],[274.3,119.8],[271.3,118.5],[268.2,117.2],[265.0,116.2],[261.7,115.4],[258.4,114.7],[255.1,114.3],[251.7,114.0],[248.3,114.0],[244.9,114.3],[241.5,114.7],[238.2,115.4],[235.0,116.2],[231.8,117.3],[228.7,118.5],[225.7,119.8],[222.8,121.3],[219.9,122.9],[217.2,124.7],[214.5,126.6],[211.8,128.6],[209.3,130.9],[206.8,133.3],[204.6,135.9],[202.5,138.8],[200.7,141.8],[199.2,145.0],[198.0,148.3],[197.0,151.8],[196.4,155.2],[196.1,158.7],[196.0,162.1],[196.2,165.5],[196.6,168.9],[197.2,172.1],[197.9,175.3],[198.8,178.5],[199.9,181.6],[201.0,184.6],[202.2,187.5],[203.5,190.4],[204.9,193.3],[206.4,196.1],[208.0,198.9],[209.7,201.6],[211.4,204.3],[213.3,206.9],[215.2,209.4],[217.2,211.9],[219.4,214.3],[221.5,216.7],[223.8,219.0],[226.2,221.1],[228.6,223.2],[231.1,225.2],[233.7,227.2],[236.3,229.0],[239.0,230.7],[241.7,232.4],[244.5,233.9],[247.4,235.4],[250.2,236.8],[253.1,238.1],[256.0,239.3],[259.0,240.4],[262.0,241.4],[265.0,242.4],[268.0,243.3],[271.0,244.1],[274.1,244.9],[277.1,245.5],[280.0,246.1],[282.8,246.7],[285.6,247.4],[288.3,248.2],[291.1,249.0],[293.7,249.9],[296.4,250.9],[299.0,251.9],[301.5,253.0],[304.0,254.2],[306.5,255.5],[308.9,256.9],[311.2,258.4],[313.4,260.0],[315.6,261.6],[317.6,263.4],[319.6,265.2],[321.5,267.2],[323.2,269.2],[324.9,271.3],[326.4,273.5],[327.9,275.8],[329.2,278.2],[330.4,280.6],[331.5,283.1],[332.4,285.6],[333.3,288.2],[334.0,290.9],[334.7,293.6],[335.2,296.3],[335.6,298.9],[335.9,301.6],[336.0,304.3],[336.0,306.9],[335.8,309.5],[335.4,312.1],[334.9,314.7],[334.2,317.1],[333.4,319.6],[332.3,321.9],[331.1,324.2],[329.8,326.4],[328.2,328.5],[326.6,330.5],[324.8,332.5],[322.8,334.3],[320.8,336.1],[318.6,337.8],[316.4,339.4],[314.1,340.9],[311.7,342.3],[309.2,343.6],[306.7,344.9],[304.2,346.1],[301.6,347.3],[299.0,348.3],[296.3,349.3],[293.6,350.2],[290.9,351.0],[288.2,351.8],[285.4,352.4],[282.6,353.0],[279.8,353.6],[277.0,354.0],[274.2,354.4],[271.4,354.8],[268.5,355.0],[265.6,355.2],[262.8,355.3],[259.9,355.4],[257.0,355.4],[254.1,355.4],[251.2,355.3],[248.4,355.1],[245.5,354.9],[242.6,354.7],[239.7,354.4],[236.8,354.0],[233.9,353.6],[231.0,353.2],[228.2,352.7],[225.3,352.2],[222.4,351.7],[219.5,351.1],[216.7,350.4],[213.8,349.8],[211.0,349.1],[208.2,348.3],[205.4,347.6],[202.6,346.7],[199.8,345.9],[197.1,345.0],[194.3,344.0],[191.6,343.0],[188.9,342.0],[186.3,340.9],[183.6,339.7],[181.0,338.5],[178.5,337.3],[176.0,335.9],[173.5,334.6],[171.0,333.1],[168.7,331.6],[166.3,330.0],[164.1,328.4],[161.9,326.7],[159.7,324.9],[157.6,323.0],[155.6,321.1],[153.7,319.1],[151.9,317.0],[150.2,314.9],[148.5,312.7],[147.0,310.4],[145.5,308.1],[144.2,305.7],[142.9,303.3],[141.8,300.8],[140.7,298.2],[139.6,295.2],[138.3,292.3],[136.9,289.3],[135.3,286.4],[133.6,283.6],[131.7,280.8],[129.6,278.1],[127.4,275.6],[124.9,273.2],[122.3,270.9],[119.4,268.9],[116.4,267.1],[113.2,265.6],[110.0,264.3],[106.6,263.4],[103.2,262.7],[99.8,262.2],[96.4,262.0],[93.1,262.0],[89.8,262.2],[86.5,262.6],[83.3,263.1],[80.1,263.8],[77.2,264.5],[74.4,265.1],[71.6,265.7],[68.8,266.1],[66.0,266.5],[63.2,266.9],[60.4,267.1],[57.5,267.2],[54.7,267.3],[51.9,267.3],[49.0,267.2],[46.2,267.1],[43.4,266.8],[40.6,266.5],[37.8,266.1],[35.0,265.7],[32.2,265.1],[29.4,264.5],[26.6,263.8],[23.9,263.0],[21.2,262.2],[18.5,261.3],[15.8,260.3],[13.1,259.3],[10.4,258.2],[7.8,257.1],[5.2,255.9],[2.6,254.6],[0.1,253.3],[-2.3,251.9],[-4.7,250.5],[-7.0,249.0],[-9.2,247.4],[-11.3,245.7],[-13.3,243.9],[-15.2,242.0],[-17.0,240.1],[-18.6,238.0],[-20.1,235.9],[-21.4,233.7],[-22.6,231.4],[-23.6,229.0],[-24.4,226.6],[-25.1,224.1],[-25.5,221.5],[-25.8,218.9],[-26.0,216.3],[-26.0,213.6],[-25.8,211.0],[-25.5,208.3],[-25.1,205.6],[-24.5,202.9],[-23.8,199.9],[-23.1,196.7],[-22.6,193.5],[-22.2,190.3],[-21.9,187.0],[-21.8,183.8],[-21.8,180.4],[-22.0,177.1],[-22.4,173.8],[-23.0,170.5],[-23.8,167.3],[-24.8,164.1],[-25.9,160.9],[-27.2,157.8],[-28.8,154.9],[-30.4,152.0],[-32.2,149.2],[-34.2,146.5],[-36.2,144.0],[-38.4,141.5],[-40.7,139.2],[-43.0,136.9],[-45.5,134.8],[-47.9,132.8],[-50.5,130.9],[-52.8,129.2],[-55.0,127.5],[-57.1,125.7],[-59.2,123.8],[-61.1,121.9],[-63.0,119.9],[-64.7,117.8],[-66.4,115.7],[-67.9,113.5],[-69.3,111.2],[-70.6,108.8],[-71.7,106.4],[-72.7,103.9],[-73.6,101.4],[-74.4,98.8],[-75.0,96.2],[-75.5,93.5],[-75.9,90.8],[-76.1,88.1],[-76.2,85.4],[-76.2,82.6],[-76.1,79.9],[-75.9,77.1],[-75.6,74.3],[-75.2,71.5],[-74.7,68.8],[-74.1,66.0],[-73.4,63.2],[-72.7,60.4],[-71.9,57.7],[-71.0,55.0],[-70.1,52.4],[-69.1,49.7],[-68.0,47.2],[-66.8,44.7],[-65.5,42.2],[-64.2,39.8],[-62.7,37.5],[-61.2,35.2],[-59.5,33.1],[-57.8,31.0],[-56.0,29.0],[-54.0,27.2],[-52.0,25.4],[-49.9,23.8],[-47.7,22.3],[-45.4,20.8],[-43.1,19.6],[-40.7,18.4],[-38.2,17.4],[-35.6,16.5],[-33.0,15.7],[-30.3,15.0],[-27.5,14.3],[-24.7,13.8],[-21.8,13.3],[-19.0,12.8],[-16.1,12.4],[-13.2,12.0],[-10.2,11.6],[-7.3,11.2],[-4.4,10.9],[-1.4,10.6],[1.5,10.3],[4.5,10.1],[7.4,9.8],[10.4,9.6],[13.4,9.3],[16.3,9.1],[19.3,8.9],[22.3,8.7],[25.3,8.6],[28.2,8.4],[31.2,8.2],[34.2,8.1],[37.2,7.9],[40.2,7.8],[43.1,7.7],[46.1,7.6],[49.1,7.4],[52.1,7.3],[55.1,7.2],[58.1,7.1],[61.1,7.0],[64.1,6.9],[67.0,6.9],[70.0,6.8],[73.0,6.7],[76.0,6.6],[79.0,6.6],[82.0,6.5],[85.0,6.5],[88.0,6.4],[91.0,6.4],[94.0,6.3],[97.0,6.3],[100.0,6.2],[103.0,6.2],[106.0,6.2],[108.9,6.1],[111.9,6.1],[114.9,6.1],[117.9,6.1],[120.9,6.0],[123.9,6.0],[126.9,6.0],[129.9,6.0],[132.9,6.0],[135.9,6.0],[138.9,6.0]],"right":[[138.9,-6.0],[141.9,-6.0],[144.9,-6.0],[147.9,-6.0],[150.9,-6.0],[153.9,-6.0],[157.0,-5.9],[160.0,-5.9],[163.0,-5.9],[166.0,-5.9],[169.0,-5.8],[172.0,-5.8],[175.0,-5.7],[178.0,-5.7],[181.0,-5.6],[184.0,-5.6],[187.1,-5.5],[190.1,-5.4],[193.1,-5.4],[196.1,-5.3],[199.1,-5.2],[202.1,-5.1],[205.1,-5.0],[208.1,-4.9],[211.2,-4.8],[214.2,-4.7],[217.2,-4.5],[220.2,-4.4],[223.2,-4.3],[226.2,-4.1],[229.2,-4.0],[232.2,-3.8],[235.3,-3.6],[238.3,-3.4],[241.3,-3.2],[244.3,-3.0],[247.3,-2.8],[250.3,-2.6],[253.4,-2.3],[256.4,-2.0],[259.4,-1.8],[262.4,-1.5],[265.4,-1.2],[268.5,-0.8],[271.5,-0.5],[274.5,-0.1],[277.5,0.3],[280.6,0.7],[283.6,1.1],[286.6,1.6],[289.6,2.1],[292.7,2.7],[295.7,3.2],[298.7,3.9],[301.8,4.6],[304.8,5.3],[307.9,6.2],[310.9,7.1],[314.0,8.1],[317.0,9.3],[320.0,10.7],[322.9,12.1],[325.7,13.6],[328.5,15.2],[331.2,16.9],[333.9,18.8],[336.5,20.8],[339.0,22.8],[341.4,25.0],[343.8,27.3],[346.0,29.6],[348.1,32.1],[350.1,34.7],[352.0,37.3],[353.8,40.0],[355.5,42.7],[357.1,45.5],[358.6,48.4],[359.9,51.3],[361.2,54.3],[362.3,57.2],[363.4,60.2],[364.4,63.3],[365.2,66.3],[366.0,69.4],[366.7,72.5],[367.3,75.7],[367.8,78.9],[368.2,82.1],[368.4,85.3],[368.5,88.6],[368.4,91.9],[368.2,95.3],[367.7,98.6],[367.1,101.9],[366.2,105.2],[365.2,108.4],[363.9,111.5],[362.4,114.6],[360.7,117.6],[358.8,120.4],[356.7,123.1],[354.5,125.6],[352.1,128.0],[349.7,130.2],[347.1,132.3],[344.5,134.2],[341.7,136.0],[339.0,137.7],[336.1,139.3],[333.1,140.7],[330.1,142.0],[326.9,143.2],[323.7,144.1],[320.5,144.9],[317.1,145.5],[313.7,145.9],[310.4,146.0],[306.9,145.9],[303.6,145.6],[300.2,145.1],[296.9,144.3],[293.7,143.4],[290.6,142.3],[287.5,141.0],[284.5,139.6],[281.7,138.1],[278.9,136.4],[276.3,134.7],[274.0,133.3],[271.6,131.9],[269.2,130.7],[266.7,129.6],[264.2,128.6],[261.7,127.7],[259.1,127.1],[256.6,126.6],[254.0,126.2],[251.4,126.0],[248.8,126.0],[246.2,126.2],[243.6,126.5],[241.0,127.0],[238.5,127.7],[235.9,128.5],[233.4,129.5],[231.0,130.6],[228.6,131.8],[226.2,133.2],[223.8,134.7],[221.6,136.2],[219.5,137.8],[217.6,139.5],[215.8,141.3],[214.1,143.2],[212.6,145.3],[211.4,147.4],[210.3,149.6],[209.4,151.9],[208.8,154.2],[208.3,156.7],[208.1,159.2],[208.0,161.8],[208.1,164.4],[208.4,167.0],[208.9,169.6],[209.5,172.2],[210.3,174.9],[211.1,177.5],[212.1,180.1],[213.2,182.7],[214.4,185.2],[215.6,187.8],[216.9,190.3],[218.3,192.7],[219.8,195.1],[221.3,197.5],[222.9,199.7],[224.6,202.0],[226.4,204.1],[228.2,206.2],[230.1,208.3],[232.1,210.2],[234.1,212.1],[236.2,214.0],[238.4,215.7],[240.7,217.4],[243.0,219.0],[245.3,220.5],[247.7,222.0],[250.2,223.3],[252.7,224.6],[255.2,225.9],[257.8,227.0],[260.4,228.1],[263.1,229.1],[265.8,230.0],[268.5,230.9],[271.2,231.7],[274.0,232.5],[276.8,233.2],[279.6,233.8],[282.5,234.4],[285.6,235.1],[288.7,235.8],[291.7,236.7],[294.7,237.6],[297.7,238.6],[300.7,239.7],[303.7,240.9],[306.6,242.2],[309.5,243.6],[312.4,245.1],[315.2,246.7],[317.9,248.5],[320.6,250.4],[323.2,252.4],[325.7,254.5],[328.1,256.8],[330.4,259.2],[332.6,261.7],[334.6,264.3],[336.5,267.0],[338.3,269.8],[339.9,272.7],[341.3,275.6],[342.6,278.7],[343.8,281.7],[344.8,284.8],[345.7,288.0],[346.4,291.1],[347.0,294.3],[347.5,297.6],[347.8,300.9],[348.0,304.2],[348.0,307.5],[347.7,310.9],[347.2,314.3],[346.6,317.6],[345.6,320.9],[344.5,324.1],[343.1,327.3],[341.5,330.3],[339.6,333.2],[337.6,335.9],[335.5,338.5],[333.2,341.0],[330.8,343.3],[328.3,345.4],[325.7,347.4],[323.1,349.3],[320.4,351.1],[317.6,352.7],[314.8,354.3],[312.0,355.7],[309.1,357.1],[306.2,358.4],[303.2,359.5],[300.2,360.6],[297.2,361.6],[294.2,362.6],[291.1,363.4],[288.1,364.1],[285.0,364.8],[281.9,365.4],[278.8,365.9],[275.7,366.3],[272.5,366.7],[269.4,367.0],[266.3,367.2],[263.2,367.3],[260.0,367.4],[256.9,367.4],[253.8,367.4],[250.7,367.3],[247.6,367.1],[244.5,366.9],[241.4,366.6],[238.3,366.3],[235.2,365.9],[232.2,365.5],[229.1,365.1],[226.1,364.5],[223.0,364.0],[220.0,363.4],[217.0,362.8],[214.0,362.1],[211.0,361.4],[208.0,360.7],[205.0,359.9],[202.1,359.1],[199.1,358.2],[196.1,357.3],[193.2,356.3],[190.2,355.3],[187.3,354.2],[184.4,353.1],[181.5,351.9],[178.7,350.7],[175.8,349.3],[173.0,347.9],[170.2,346.5],[167.4,344.9],[164.7,343.3],[162.0,341.6],[159.4,339.8],[156.8,337.9],[154.3,336.0],[151.8,333.9],[149.4,331.8],[147.1,329.5],[144.9,327.2],[142.7,324.7],[140.7,322.2],[138.7,319.6],[136.9,316.9],[135.1,314.2],[133.5,311.3],[132.1,308.4],[130.7,305.4],[129.5,302.5],[128.5,299.8],[127.4,297.3],[126.2,294.8],[124.9,292.4],[123.5,290.1],[122.1,287.9],[120.5,285.9],[118.8,283.9],[116.9,282.1],[115.0,280.5],[113.0,279.0],[110.8,277.7],[108.6,276.7],[106.3,275.8],[103.9,275.0],[101.4,274.5],[98.8,274.2],[96.2,274.0],[93.6,274.0],[90.9,274.2],[88.2,274.5],[85.5,274.9],[82.8,275.5],[79.9,276.2],[76.8,276.9],[73.7,277.5],[70.6,278.0],[67.5,278.4],[64.3,278.8],[61.2,279.1],[58.0,279.2],[54.8,279.3],[51.6,279.3],[48.5,279.2],[45.3,279.0],[42.2,278.8],[39.0,278.4],[35.9,278.0],[32.8,277.5],[29.7,276.8],[26.6,276.2],[23.5,275.4],[20.5,274.5],[17.5,273.6],[14.5,272.6],[11.5,271.6],[8.6,270.4],[5.7,269.2],[2.8,268.0],[0.0,266.7],[-2.8,265.3],[-5.6,263.8],[-8.4,262.2],[-11.2,260.6],[-13.9,258.8],[-16.5,256.8],[-19.1,254.8],[-21.6,252.6],[-24.0,250.2],[-26.2,247.7],[-28.3,245.1],[-30.2,242.3],[-32.0,239.3],[-33.5,236.3],[-34.9,233.1],[-36.0,229.9],[-36.8,226.5],[-37.4,223.2],[-37.8,219.8],[-38.0,216.5],[-38.0,213.1],[-37.8,209.8],[-37.4,206.5],[-36.9,203.3],[-36.2,200.1],[-35.5,197.3],[-34.9,194.6],[-34.5,191.8],[-34.1,189.1],[-33.9,186.4],[-33.8,183.7],[-33.8,181.0],[-34.0,178.3],[-34.3,175.7],[-34.8,173.1],[-35.4,170.5],[-36.1,167.9],[-37.0,165.5],[-38.1,163.0],[-39.3,160.6],[-40.6,158.3],[-42.1,156.1],[-43.6,153.9],[-45.3,151.8],[-47.1,149.7],[-49.1,147.8],[-51.1,145.9],[-53.1,144.0],[-55.3,142.3],[-57.5,140.6],[-60.1,138.7],[-62.6,136.8],[-65.1,134.7],[-67.5,132.5],[-69.8,130.2],[-72.0,127.8],[-74.2,125.3],[-76.2,122.6],[-78.0,119.9],[-79.7,117.1],[-81.3,114.2],[-82.7,111.2],[-84.0,108.1],[-85.1,105.0],[-86.0,101.8],[-86.8,98.5],[-87.4,95.3],[-87.8,92.1],[-88.1,88.8],[-88.2,85.5],[-88.2,82.3],[-88.1,79.1],[-87.8,75.9],[-87.5,72.7],[-87.0,69.5],[-86.4,66.4],[-85.8,63.3],[-85.0,60.2],[-84.2,57.2],[-83.4,54.1],[-82.4,51.1],[-81.3,48.1],[-80.2,45.1],[-78.9,42.2],[-77.5,39.3],[-76.0,36.4],[-74.4,33.6],[-72.7,30.8],[-70.8,28.1],[-68.8,25.5],[-66.7,23.0],[-64.5,20.6],[-62.1,18.3],[-59.6,16.1],[-56.9,14.0],[-54.2,12.1],[-51.3,10.4],[-48.4,8.8],[-45.4,7.4],[-42.4,6.1],[-39.3,5.0],[-36.2,4.1],[-33.0,3.3],[-30.0,2.6],[-26.9,2.0],[-23.8,1.4],[-20.8,0.9],[-17.8,0.5],[-14.7,0.1],[-11.7,-0.3],[-8.7,-0.7],[-5.6,-1.0],[-2.6,-1.3],[0.4,-1.6],[3.4,-1.9],[6.5,-2.2],[9.5,-2.4],[12.5,-2.6],[15.5,-2.8],[18.5,-3.0],[21.5,-3.2],[24.6,-3.4],[27.6,-3.6],[30.6,-3.7],[33.6,-3.9],[36.6,-4.0],[39.6,-4.2],[42.6,-4.3],[45.7,-4.4],[48.7,-4.6],[51.7,-4.7],[54.7,-4.8],[57.7,-4.9],[60.7,-5.0],[63.7,-5.1],[66.7,-5.1],[69.7,-5.2],[72.7,-5.3],[75.8,-5.4],[78.8,-5.4],[81.8,-5.5],[84.8,-5.5],[87.8,-5.6],[90.8,-5.6],[93.8,-5.7],[96.8,-5.7],[99.8,-5.8],[102.8,-5.8],[105.8,-5.8],[108.8,-5.9],[111.8,-5.9],[114.9,-5.9],[117.9,-5.9],[120.9,-6.0],[123.9,-6.0],[126.9,-6.0],[129.9,-6.0],[132.9,-6.0],[135.9,-6.0],[138.9,-6.0]],"start":[[138.9,6.0],[138.9,-6.0]],"top":40.0,"length":1590.0},"corners":[{"id":"T1","x":324.8,"y":43.6,"dir":"left","r":71.1},{"id":"T2","x":340.9,"y":101.6,"dir":"left","r":44.5},{"id":"T3","x":222.3,"y":154.5,"dir":"right","r":33.6},{"id":"T4","x":321.6,"y":314.1,"dir":"left","r":42.2},{"id":"T5","x":156.0,"y":300.3,"dir":"left","r":69.5},{"id":"T6","x":104.8,"y":289.3,"dir":"right","r":35.9},{"id":"T7","x":-11.2,"y":225.1,"dir":"left","r":42.2},{"id":"T8","x":-48.2,"y":172.8,"dir":"right","r":51.5},{"id":"T9","x":-58.9,"y":103.0,"dir":"left","r":56.2},{"id":"T10","x":-43.3,"y":35.1,"dir":"left","r":55.2}],"best":{"t":[0.0,0.25,0.5,0.75,1.0,1.25,1.5,1.75,2.0,2.25,2.5,2.75,3.0,3.25,3.5,3.75,4.0,4.25,4.5,4.75,5.0,5.25,5.5,5.75,6.0,6.25,6.5,6.75,7.0,7.25,7.5,7.75,8.0,8.25,8.5,8.75,9.0,9.25,9.5,9.75,10.0,10.25,10.5,10.75,11.0,11.25,11.5,11.75,12.0,12.25,12.5,12.75,13.0,13.25,13.5,13.75,14.0,14.25,14.5,14.75,15.0,15.25,15.5,15.75,16.0,16.25,16.5,16.75,17.0,17.25,17.5,17.75,18.0,18.25,18.5,18.75,19.0,19.25,19.5,19.75,20.0,20.25,20.5,20.75,21.0,21.25,21.5,21.75,22.0,22.25,22.5,22.75,23.0,23.25,23.5,23.75,24.0,24.25,24.5,24.75,25.0,25.25,25.5,25.75,26.0,26.25,26.5,26.75,27.0,27.25,27.5,27.75,28.0,28.25,28.5,28.75,29.0,29.25,29.5,29.75,30.0,30.25,30.5,30.75,31.0,31.25,31.5,31.75,32.0,32.25,32.5,32.75,33.0,33.25,33.5,33.75,34.0,34.25,34.5,34.75,35.0,35.25,35.5,35.75,36.0,36.25,36.5,36.75,37.0,37.25,37.5,37.75,38.0,38.25,38.5,38.75,39.0,39.25,39.5,39.75,40.0,40.25,40.5,40.75,41.0,41.25,41.5,41.75,42.0,42.25,42.5,42.75,43.0,43.25,43.5,43.75,44.0,44.25],"x":[138.9,139.3,140.4,142.1,144.5,147.5,151.2,155.5,160.4,165.9,171.9,178.4,185.5,193.0,200.9,209.3,218.2,227.4,237.0,246.9,256.9,266.8,276.6,286.4,296.0,305.4,314.5,323.2,331.4,338.7,345.2,350.7,355.1,358.3,360.2,360.8,360.2,358.4,355.5,351.4,346.2,339.9,332.8,325.3,317.7,310.0,302.1,293.8,285.4,276.8,267.7,258.8,250.7,242.8,235.0,227.3,220.3,214.2,209.4,205.8,203.4,202.0,201.8,202.9,205.3,209.1,214.1,220.3,227.5,235.5,243.9,252.8,261.9,271.1,280.4,289.7,298.8,307.7,315.6,322.2,327.9,332.7,336.4,338.9,340.1,340.1,338.8,336.3,332.5,327.5,321.2,313.8,305.5,296.3,286.6,276.8,266.9,256.9,246.9,236.9,227.0,217.3,207.6,198.2,189.1,180.2,171.7,163.7,156.2,149.3,143.0,137.1,131.2,125.2,119.3,113.5,107.5,100.7,93.1,84.9,76.2,67.1,57.7,47.8,37.8,27.9,18.2,8.8,-0.2,-8.3,-15.0,-20.4,-24.4,-27.4,-29.4,-30.6,-31.0,-31.1,-31.4,-32.4,-34.4,-37.3,-41.3,-46.4,-52.3,-58.7,-65.0,-70.4,-74.4,-77.5,-79.6,-80.5,-80.2,-78.6,-75.8,-71.9,-67.0,-61.3,-54.8,-47.3,-38.8,-29.5,-19.8,-9.9,0.1,10.1,20.1,30.1,40.1,50.1,60.1,70.1,80.0,90.0,100.0,110.0,120.0,130.0],"y":[0.0,0.0,-0.1,-0.4,-1.1,-1.9,-2.5,-2.8,-2.9,-2.8,-2.6,-2.4,-2.1,-1.9,-1.6,-1.3,-1.0,-0.5,0.1,0.8,1.9,3.2,4.9,7.1,9.8,13.2,17.3,22.2,28.1,34.8,42.4,50.7,59.7,69.0,78.4,87.4,95.9,103.6,110.6,117.1,123.2,128.5,132.9,136.1,138.0,138.7,138.1,136.3,133.6,130.4,127.2,124.9,124.0,124.3,125.6,128.2,131.9,136.4,141.4,147.0,153.1,160.0,167.4,175.2,183.2,191.1,198.8,206.1,212.9,218.9,224.3,229.0,233.1,236.9,240.5,244.3,248.3,253.0,258.4,264.3,270.9,278.2,286.1,294.4,302.6,310.5,317.9,324.9,331.7,338.3,344.3,349.6,354.1,357.6,360.3,362.1,363.2,363.6,363.4,362.6,361.1,359.0,356.3,352.9,348.9,344.3,339.0,333.0,326.4,319.2,311.4,303.3,295.2,287.8,281.9,277.5,274.0,271.3,269.5,268.7,268.7,269.1,269.6,269.8,269.2,267.9,265.6,262.3,257.9,252.7,246.9,240.7,234.3,227.4,219.7,211.5,202.7,193.5,184.0,174.8,166.8,159.0,151.3,143.8,136.4,128.9,121.1,113.3,105.5,97.2,88.3,78.7,68.8,58.9,49.3,40.2,32.0,24.8,18.5,13.1,8.5,4.9,2.5,1.1,0.3,-0.1,-0.4,-0.7,-0.9,-1.2,-1.4,-1.7,-1.9,-2.1,-2.3,-2.4,-2.5,-2.5],"h":[0.0,0.0,-0.097,-0.246,-0.319,-0.219,-0.119,-0.037,0.007,0.028,0.035,0.035,0.034,0.033,0.034,0.038,0.044,0.053,0.067,0.088,0.116,0.152,0.195,0.246,0.307,0.38,0.466,0.566,0.679,0.802,0.928,1.053,1.178,1.304,1.435,1.573,1.721,1.879,2.043,2.206,2.362,2.513,2.662,2.816,2.974,3.136,3.293,3.416,3.491,3.508,3.453,3.317,3.182,3.05,2.893,2.739,2.582,2.416,2.237,2.049,1.86,1.68,1.512,1.354,1.204,1.062,0.926,0.803,0.699,0.604,0.523,0.455,0.403,0.373,0.369,0.392,0.446,0.534,0.665,0.792,0.92,1.063,1.205,1.35,1.5,1.658,1.825,1.993,2.153,2.304,2.448,2.585,2.717,2.828,2.921,2.996,3.065,3.13,3.194,3.257,3.321,3.386,3.452,3.519,3.588,3.66,3.737,3.82,3.911,3.997,4.064,4.095,4.076,3.988,3.855,3.734,3.599,3.444,3.297,3.181,3.108,3.081,3.098,3.154,3.232,3.323,3.424,3.533,3.653,3.783,3.923,4.076,4.239,4.379,4.515,4.629,4.696,4.711,4.659,4.531,4.411,4.295,4.17,4.071,4.01,4.004,4.057,4.174,4.292,4.416,4.551,4.681,4.807,4.933,5.058,5.184,5.314,5.45,5.588,5.723,5.852,5.977,6.102,6.185,6.229,6.25,6.258,6.259,6.257,6.256,6.257,6.259,6.262,6.266,6.27,6.273,6.277,6.281],"v":[0.0,3.0,5.8,8.5,11.2,13.7,16.2,18.5,20.8,23.0,25.1,27.1,29.1,31.0,32.8,34.5,36.2,37.8,39.4,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0,39.8,40.0,40.0,40.0,39.1,37.5,35.0,32.7,30.6,30.2,31.3,32.7,33.7,33.1,32.1,30.9,30.9,32.7,34.5,36.2,37.8,39.3,34.3,31.1,31.6,32.3,32.4,31.2,29.2,26.9,26.1,26.8,28.8,30.7,32.5,34.3,36.0,37.6,39.2,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0,36.6,34.6,34.7,35.1,35.2,34.0,32.6,30.6,29.4,30.3,32.1,33.9,35.6,37.2,38.8,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0,36.4,30.7,27.8,28.3,30.2,32.1,33.8,35.5,37.2,38.8,40.0,40.0,40.0,40.0,40.0,40.0,37.1,34.1,31.5,29.4,30.7,32.5,34.2,35.9,37.6,39.1,34.4,32.1,33.9,35.6,37.3,38.8,40.0,40.0,35.9,34.4,36.1,37.7,39.3,40.0,40.0,39.9,39.3,37.6,36.0,36.3,38.0,39.5,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0,40.0],"crashes":[],"time":44.47,"finished":true},"session":[{"time":53.87,"crash":false,"speed":0.8},{"time":52.1,"crash":false,"speed":0.83},{"time":50.45,"crash":false,"speed":0.86},{"time":48.95,"crash":false,"speed":0.89},{"time":47.55,"crash":false,"speed":0.92},{"time":46.27,"crash":false,"speed":0.95},{"time":45.12,"crash":false,"speed":0.98},{"time":44.47,"crash":false,"speed":1.01}],"sweep":{"line":[{"v":0.0,"best":45.77,"crashed":0,"bestlap":8},{"v":0.2,"best":45.27,"crashed":0,"bestlap":8},{"v":0.4,"best":44.7,"crashed":0,"bestlap":8},{"v":0.5,"best":44.47,"crashed":0,"bestlap":8},{"v":0.6,"best":44.15,"crashed":0,"bestlap":8},{"v":0.8,"best":43.65,"crashed":0,"bestlap":8},{"v":1.0,"best":46.05,"crashed":3,"bestlap":6}],"lookahead":[{"v":0.3,"best":44.5,"crashed":0,"bestlap":8},{"v":0.5,"best":44.45,"crashed":0,"bestlap":8},{"v":0.8,"best":44.47,"crashed":0,"bestlap":8},{"v":1.0,"best":45.05,"crashed":1,"bestlap":7},{"v":1.2,"best":49.37,"crashed":6,"bestlap":6}],"start_speed":[{"v":0.6,"best":53.25,"crashed":0,"bestlap":8},{"v":0.7,"best":48.0,"crashed":0,"bestlap":8},{"v":0.8,"best":44.47,"crashed":0,"bestlap":8},{"v":0.9,"best":44.42,"crashed":3,"bestlap":5},{"v":1.0,"best":44.5,"crashed":6,"bestlap":4},{"v":1.1,"best":null,"crashed":8,"bestlap":null}]}};
+
+/* ---------------------------------------------------------------- deck engine */
+const stage = document.getElementById("stage");
+const slides = [...document.querySelectorAll(".slide")];
+const hooks = slides.map(() => ({}));
+const hook = (id, h) => { hooks[slides.indexOf(document.getElementById(id))] = h; };
+const $ = id => document.getElementById(id);
+let current = -1;
+function fit() {
+  const s = Math.min(innerWidth / 1280, innerHeight / 720);
+  stage.style.transform = `translate(-50%, -50%) scale(${s})`;
+}
+function go(i) {
+  i = Math.max(0, Math.min(slides.length - 1, i));
+  if (i === current) return;
+  if (current >= 0) { slides[current].classList.remove("on"); hooks[current].leave && hooks[current].leave(); }
+  current = i;
+  slides[i].classList.add("on");
+  hooks[i].enter && hooks[i].enter();
+  $("bar").style.width = (100 * (i + 1) / slides.length) + "%";
+  $("count").textContent = (i + 1) + " / " + slides.length;
+  const note = slides[i].querySelector("aside.notes");
+  $("notes").textContent = note ? note.textContent : "";
+  history.replaceState(null, "", "#" + (i + 1));
+}
+addEventListener("resize", fit);
+addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") { if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return; e.target.blur(); }
+  if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); go(current + 1); }
+  else if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); go(current - 1); }
+  else if (e.key === "Home") go(0);
+  else if (e.key === "End") go(slides.length - 1);
+  else if (e.key.toLowerCase() === "n") $("notes").classList.toggle("on");
+  else if (e.key.toLowerCase() === "f") { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
+  else if (hooks[current].key) hooks[current].key(e.key);
+});
+$("prev").onclick = () => go(current - 1);
+$("next").onclick = () => go(current + 1);
+
+/* ---------------------------------------------------------------- track drawing */
+function setup(canvas, pad) {
+  const w = parseFloat(canvas.style.width), h = parseFloat(canvas.style.height), dpr = Math.max(2, devicePixelRatio || 1);
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const g = canvas.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const pts = D.track.left.concat(D.track.right);
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const m = pad == null ? 30 : pad, k = Math.min((w - m) / (x1 - x0), (h - m) / (y1 - y0));
+  const ox = (w - k * (x1 - x0)) / 2, oy = (h - k * (y1 - y0)) / 2;
+  return { g, w, h, k, P: (x, y) => [ox + (x - x0) * k, h - oy - (y - y0) * k] };
+}
+function trace(V, pts) { V.g.beginPath(); pts.forEach((p, i) => { const q = V.P(p[0], p[1]); i ? V.g.lineTo(q[0], q[1]) : V.g.moveTo(q[0], q[1]); }); }
+function road(V, labels) {
+  const g = V.g; g.clearRect(0, 0, V.w, V.h);
+  trace(V, D.track.left.concat(D.track.right.slice().reverse())); g.fillStyle = "#e9e6de"; g.fill();
+  g.lineWidth = 1.2; g.strokeStyle = "#c4bfb2"; trace(V, D.track.left); g.stroke(); trace(V, D.track.right); g.stroke();
+  g.lineWidth = 4; g.strokeStyle = "#15171c"; trace(V, D.track.start); g.stroke();
+  if (labels) { g.fillStyle = "#5b606b"; g.font = "600 14px Segoe UI, system-ui, sans-serif"; g.textAlign = "center";
+    D.corners.forEach(c => { const q = V.P(c.x, c.y); g.fillText(c.id, q[0], q[1] + 5); }); }
+}
+function shade(v) { const f = Math.max(0, Math.min(1, v / D.track.top));
+  return `rgb(${Math.round(190 - 176 * f)},${Math.round(218 - 157 * f)},${Math.round(250 - 124 * f)})`; }
+function at(lap, now) {            /* position of a car at race time `now` */
+  let lo = 0, hi = lap.t.length - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; lap.t[m] <= now ? lo = m : hi = m - 1; }
+  const i = Math.min(lo, lap.t.length - 2);
+  const f = Math.max(0, Math.min(1, (now - lap.t[i]) / Math.max(lap.t[i + 1] - lap.t[i], 1e-6)));
+  return { i, x: lap.x[i] + f * (lap.x[i + 1] - lap.x[i]), y: lap.y[i] + f * (lap.y[i + 1] - lap.y[i]), h: lap.h[i], v: lap.v[i] };
+}
+function trail(V, lap, upTo, width) {
+  const g = V.g; g.lineWidth = width; g.lineCap = "round";
+  for (let j = 1; j <= upTo; j++) {
+    const a = V.P(lap.x[j - 1], lap.y[j - 1]), b = V.P(lap.x[j], lap.y[j]);
+    g.strokeStyle = shade(lap.v[j]); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+  }
+}
+function car(V, lap, now, color) {
+  const g = V.g, c = at(lap, now);
+  trail(V, lap, c.i, 4);
+  const q = V.P(c.x, c.y);
+  g.save(); g.translate(q[0], q[1]); g.rotate(-c.h); g.fillStyle = color; g.strokeStyle = "#fff"; g.lineWidth = 2;
+  g.beginPath(); g.roundRect(-11, -6, 22, 12, 4); g.fill(); g.stroke(); g.restore();
+}
+/* an animation that only runs while its slide is shown */
+function player(draw, rate) {
+  let raf = 0, last = 0, now = 0;
+  const tick = ts => { now += rate * Math.min(0.1, (ts - last) / 1000); last = ts; now = draw(now); raf = requestAnimationFrame(tick); };
+  return { enter() { last = performance.now(); now = 0; raf = requestAnimationFrame(tick); }, leave() { cancelAnimationFrame(raf); } };
+}
+const endOf = lap => lap.t[lap.t.length - 1];
+const svgEl = (name, attrs, text) => { const e = document.createElementNS("http://www.w3.org/2000/svg", name);
+  for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+
+/* ---------------------------------------------------------------- 1 title */
+{ const V = setup($("cvTitle")), lap = D.best;
+  hook("sTitle", player(now => { road(V, true); car(V, lap, now, "#f47230"); return now > endOf(lap) + 1.5 ? 0 : now; }, 3)); }
+
+/* ---------------------------------------------------------------- 3 the route */
+{ const list = [
+    { n: "Check", s: "the setup", d: "Start the notebook, draw the track, check that your model answers.", w: "06_race_day.ipynb, the first cell", ok: "You see the track and the word READY." },
+    { n: "Baseline", s: "the default driver", d: "Run one session with the default knobs and the rule brain.", w: 'the cell "Your driver", with model="fake"', ok: "You have a number to beat: 44.47 s." },
+    { n: "Read", s: "what happened", d: "Look at that session in four ways.", w: "show.session, show.thought, show.replay, show.compare", ok: "You can say in which corner the car is slow." },
+    { n: "Hands", s: "three knobs", d: "Try line, lookahead and start_speed. No model: a run takes a second.", w: "a new cell with experiment(...)", ok: "Your table shows a best value for each of the three." },
+    { n: "Brain", s: "a real model", d: 'Swap "fake" for a model. Run both on the same knobs, the model twice.', w: "model=... in my_config", ok: "You know whether your model beats the rule." },
+    { n: "Mind", s: "what the brain knows", d: "Test memory, awareness, max_step and persona, one at a time.", w: 'experiment("memory 0", memory_laps=0)', ok: "You have read three thoughts of your brain, not only lap times." },
+    { n: "Race", s: "card and post", d: "Put your best knobs into my_config, run the session, save the card.", w: "show.card(session), then the PNG from results/", ok: "Your card is in the Slack channel." } ];
+  const pipe = $("routePipe"); let sel = 0, timer = 0;
+  list.forEach((p, i) => { const el = document.createElement("div"); el.className = "part" + (i === 6 ? " brain" : "");
+    el.innerHTML = `<i>${i + 1}</i><b>${p.n}</b><span>${p.s}</span>`; el.onclick = () => { clearInterval(timer); show(i); }; pipe.appendChild(el); });
+  function show(i) { sel = i; [...pipe.children].forEach((el, j) => el.classList.toggle("on", j === i)); const p = list[i];
+    $("routeDo").textContent = p.d; $("routeWhere").textContent = p.w; $("routeDone").textContent = p.ok; }
+  hook("sRoute", { enter() { show(0); clearInterval(timer); timer = setInterval(() => show((sel + 1) % list.length), 4500); }, leave() { clearInterval(timer); },
+    key(k) { if (k >= "1" && k <= "7") { clearInterval(timer); show(+k - 1); } } }); }
+
+/* ---------------------------------------------------------------- 5 the baseline session, line by line */
+{ const out = $("baseOut"); let timer = 0;
+  const lines = [];
+  D.session.forEach((l, i) => { lines.push(`lap ${i + 1}:  ${l.time.toFixed(2)} s  clean`);
+    if (i === 0) lines.push('<span class="dim">        radio (fake): "Clean lap. A little more ..."</span>');
+    if (i === 1) lines.push('<span class="dim">        radio (fake): ...</span>'); });
+  lines.push('<span class="ok">best clean lap: ' + D.best.time.toFixed(2) + " s</span>");
+  hook("sBase", { enter() { let n = 0; out.innerHTML = ""; clearInterval(timer);
+      timer = setInterval(() => { if (n >= lines.length) { clearInterval(timer); return; } out.innerHTML += (n ? "\n" : "") + lines[n++]; }, 330); },
+    leave() { clearInterval(timer); } }); }
+
+/* ---------------------------------------------------------------- 7 the routine */
+{ const moves = [...document.querySelectorAll("#moves .move")]; let n = 0, timer = 0;
+  const show = i => { n = i; moves.forEach((m, j) => m.classList.toggle("on", j === i)); };
+  moves.forEach((m, i) => m.onclick = () => { clearInterval(timer); show(i); });
+  hook("sLab", { enter() { show(0); clearInterval(timer); timer = setInterval(() => show((n + 1) % moves.length), 2400); }, leave() { clearInterval(timer); } }); }
+
+/* ---------------------------------------------------------------- 8 the three knobs of the hands */
+{ const info = {
+    line: { def: 0.5, what: "How much of the road the hands use. 0 = the middle, 1 = all of it.",
+      code: 'for v in [0.0, 0.5, 0.8, 1.0]:\n    experiment(f"line {v}", line=v)',
+      read: "More road is faster, until there is no room left for a mistake: at 1.0 three laps crash." },
+    lookahead: { def: 0.8, what: "How many seconds ahead the hands aim. Small = exact, big = smooth.",
+      code: 'for v in [0.3, 0.5, 0.8, 1.2]:\n    experiment(f"lookahead {v}", lookahead=v)',
+      read: "Almost flat up to 0.8. Above that the car cuts the corners, and at 1.2 six laps crash." },
+    start_speed: { def: 0.8, what: "The corner speed on lap 1. The brain has 7 decisions to get from there to the limit.",
+      code: 'for v in [0.6, 0.8, 0.9, 1.1]:\n    experiment(f"start {v}", start_speed=v)',
+      read: "Too careful, and 8 laps are not enough. Too brave, and the laps crash: at 1.1 no lap is clean." } };
+  const svg = $("sweep"), tip = $("tip"), tabs = [...document.querySelectorAll("#knobTabs button")];
+  const W = 680, H = 396, L = 62, R = 36, T = 46, B = 46;
+  function draw(knob) {
+    const rows = D.sweep[knob], it = info[knob]; svg.innerHTML = "";
+    tabs.forEach(b => b.classList.toggle("on", b.dataset.k === knob));
+    $("knobWhat").textContent = it.what; $("knobCode").textContent = it.code; $("knobRead").textContent = it.read;
+    const clean = rows.filter(r => r.best != null), times = clean.map(r => r.best);
+    const y0 = Math.floor(Math.min(...times)), y1 = Math.ceil(Math.max(...times) + 0.4);
+    const v0 = rows[0].v, v1 = rows[rows.length - 1].v;
+    const X = v => L + (W - L - R) * (v - v0) / (v1 - v0), Y = t => H - B - (H - B - T) * (t - y0) / (y1 - y0);
+    const every = (y1 - y0) > 6 ? 2 : 1;
+    for (let t = y0; t <= y1; t += every) {
+      svg.appendChild(svgEl("line", { class: "grid", x1: L, x2: W - R, y1: Y(t), y2: Y(t) }));
+      svg.appendChild(svgEl("text", { class: "axis", x: L - 10, y: Y(t) + 5, "text-anchor": "end" }, t + " s")); }
+    rows.forEach(r => { svg.appendChild(svgEl("text", { class: "axis", x: X(r.v), y: H - B + 22, "text-anchor": "middle",
+        style: r.v === it.def ? "fill:#15171c; font-weight:700" : "" }, r.v.toFixed(knob === "line" ? 1 : 2).replace(/0$/, "").replace(/\.$/, ".0")));
+      if (r.v === it.def) svg.appendChild(svgEl("text", { class: "axis", x: X(r.v), y: H - B + 40, "text-anchor": "middle" }, "default")); });
+    svg.appendChild(svgEl("path", { class: "curve", d: clean.map((r, i) => (i ? "L" : "M") + X(r.v) + " " + Y(r.best)).join(" ") }));
+    const best = Math.min(...times);
+    rows.forEach(r => {
+      const x = X(r.v), y = r.best == null ? T - 4 : Y(r.best), bad = r.crashed > 0, top = r.best === best;
+      if (r.best == null) { const s = 7;
+        svg.appendChild(svgEl("path", { d: `M${x - s} ${y - s}L${x + s} ${y + s}M${x + s} ${y - s}L${x - s} ${y + s}`, stroke: "#dc3c3d", "stroke-width": 3.5, "stroke-linecap": "round" }));
+        svg.appendChild(svgEl("text", { x: x - 14, y: y + 5, "text-anchor": "end", "font-weight": 650 }, "no clean lap"));
+      } else {
+        svg.appendChild(svgEl("circle", { cx: x, cy: y, r: top ? 9 : 7, fill: bad ? "#dc3c3d" : top ? "#0e3d7e" : "#257de0", stroke: "#f6f4ee", "stroke-width": 2 }));
+        if (top || bad || r.v === it.def) { const right = x > W - 120, anchor = right ? "end" : x < L + 40 ? "start" : "middle", lx = right ? x + 8 : x < L + 40 ? x - 8 : x;
+          svg.appendChild(svgEl("text", { x: lx, y: top && !bad ? y + 28 : y - (bad ? 32 : 15), "text-anchor": anchor, "font-weight": top ? 750 : 500, "font-size": top ? 18 : 15 }, r.best.toFixed(2) + " s" + (top && !bad ? "  best" : "")));
+          if (bad) svg.appendChild(svgEl("text", { class: "axis", x: lx, y: y - 14, "text-anchor": anchor }, r.crashed + (r.crashed === 1 ? " lap" : " laps") + " crashed")); }
+      }
+      const hit = svgEl("rect", { class: "hit", x: x - 26, y: T - 20, width: 52, height: H - B - T + 24 });
+      hit.onmousemove = e => { const box = svg.getBoundingClientRect(), k = box.width / W;
+        tip.textContent = `${knob} ${r.v}: ` + (r.best == null ? "no clean lap" : r.best.toFixed(2) + " s") + ` · ${r.crashed} of 8 laps crashed`;
+        tip.style.left = Math.min(W - 300, Math.max(0, (e.clientX - box.left) / k - 60)) + "px"; tip.style.top = ((e.clientY - box.top) / k - 14) + "px"; tip.style.opacity = 1; };
+      hit.onmouseleave = () => { tip.style.opacity = 0; };
+      svg.appendChild(hit); });
+  }
+  tabs.forEach(b => b.onclick = () => draw(b.dataset.k));
+  const order = ["line", "lookahead", "start_speed"];
+  hook("sHands", { enter() { draw("line"); }, key(k) { if (k >= "1" && k <= "3") draw(order[+k - 1]); } }); }
+
+/* ---------------------------------------------------------------- 11 the card */
+{ const V = setup($("cvCard"), 22);
+  const ticks = [...document.querySelectorAll("#ticks .tick")];
+  ticks.forEach(t => t.onclick = () => t.classList.toggle("done"));
+  hook("sRace", { enter() { ticks.forEach(t => t.classList.remove("done")); road(V, false); trail(V, D.best, D.best.t.length - 1, 3); } }); }
+
+/* ---------------------------------------------------------------- 12 where the time is */
+{ const fills = [...document.querySelectorAll("#gain .fill")], vals = [...document.querySelectorAll("#gain .val")], FULL = 1.6; let timer = 0;
+  const set = on => { fills.forEach(f => f.style.width = on ? (100 * f.dataset.w / FULL) + "%" : "0"); vals.forEach(v => v.style.left = on ? `calc(${100 * v.dataset.w / FULL}% + 10px)` : "10px"); };
+  hook("sWhere", { enter() { set(false); timer = setTimeout(() => set(true), 250); }, leave() { clearTimeout(timer); } }); }
+
+/* ---------------------------------------------------------------- 13 the map */
+{ const list = [
+    { n: "HANDS", f: "driver/hands.py", s: "drive the lap", need: "nothing: the rule brain is enough", rec: "the hands",
+      ideas: ["How close to the edge the racing line may go.", "A different line for tight and for wide corners.", "How early the speed plan brakes."] },
+    { n: "SENSES", f: "driver/senses.py", s: "facts per corner", need: "a real model", rec: "no recipe: an open idea",
+      ideas: ["A new fact per corner: the seconds spent there, or the speed at the exit.", "A fact helps only if awareness also writes it into the text."] },
+    { n: "MEMORY", f: "driver/memory.py", s: "remember laps", need: "a brain that explores with care", rec: "start where you stopped",
+      ideas: ["Keep the speeds of the best lap and start the next session from them.", "Remember the crashes of an earlier session too."] },
+    { n: "AWARENESS", f: "driver/awareness.py", s: "the situation, as text", need: "a real model", rec: "the hints",
+      ideas: ["Rewrite the hints: they decide how brave the brain is.", "Tell the brain which corner has the most to gain.", "A different advice for the last two laps."] },
+    { n: "BRAIN", f: "driver/brain.py", s: "decide", need: "a real model for the text, nothing for the rule", rec: "the instructions, and a better rule",
+      ideas: ["Rewrite LAP_RULES, the instructions for the model.", "A better rule in fake_lap_brain: can plain code beat your model?"] },
+    { n: "GUARD", f: "driver/guard.py", s: "check the decision", need: "a session with crashes", rec: "never the same crash twice",
+      ideas: ["Never allow a speed that already crashed in that corner.", "Smaller steps when a corner is close to its limit."] } ];
+  const pipe = $("mapPipe"); let sel = 0, timer = 0;
+  list.forEach((p, i) => { const el = document.createElement("div"); el.className = "part" + (p.n === "BRAIN" ? " brain" : "");
+    el.innerHTML = `<b>${p.n}</b><span>${p.s}</span>`; el.onclick = () => { clearInterval(timer); show(i); }; pipe.appendChild(el); });
+  function show(i) { sel = i; [...pipe.children].forEach((el, j) => el.classList.toggle("on", j === i)); const p = list[i];
+    $("mapFile").textContent = p.f; $("mapNeed").textContent = p.need; $("mapRecipe").textContent = p.rec;
+    $("mapIdeas").innerHTML = p.ideas.map(t => `<li style="font-size:22.5px; padding-top:7px; padding-bottom:7px">${t}</li>`).join(""); }
+  hook("sMap", { enter() { show(0); clearInterval(timer); timer = setInterval(() => show((sel + 1) % list.length), 5000); }, leave() { clearInterval(timer); },
+    key(k) { if (k >= "1" && k <= "6") { clearInterval(timer); show(+k - 1); } } }); }
+
+fit();
+go(Math.max(0, (parseInt(location.hash.slice(1)) || 1) - 1));
+</script>
+</body>
+</html>

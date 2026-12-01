@@ -1,0 +1,6 @@
+numpy
+matplotlib
+jupyterlab
+ipykernel
+openai          # Ollama, LM Studio, MiniMax, OpenAI all use this client
+anthropic       # only needed for "anthropic:..." models
