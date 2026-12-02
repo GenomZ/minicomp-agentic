@@ -38,7 +38,7 @@ Keys: copy `.env.example` to `.env` and paste the key. `.env` is git-ignored.
 | | notebook | time | what happens |
 |---|---|---|---|
 | Day 1 | [slides/index.html](slides/index.html) | 30 min | the idea, the six parts, the rules |
-| | [01_meet_the_car.ipynb](01_meet_the_car.ipynb) | 45 min | track, senses, a reflex driver. No AI. |
+| | [01_meet_the_car.ipynb](01_meet_the_car.ipynb) | 45 min | track, senses, a reflex driver. No AI. Ends with a look-up page on the simulator's physics. |
 | | [02_inside_the_driver.ipynb](02_inside_the_driver.ipynb) | 90 min | every part run by hand, then the loop |
 | | [03_connect_a_model.ipynb](03_connect_a_model.ipynb) | 60 min | a real model as the brain; model against model |
 | | [04_experiments.ipynb](04_experiments.ipynb) | 90 min | one knob at a time; first result card |
