@@ -80,6 +80,20 @@ Notebook 12 has its own knobs in `EYES_CONFIG` (`cockpit/eyes.py`): `sensors` (w
 
 Every model number in the deck and in the "You should see" lines was measured with `llama3.1:8b` on a laptop graphics card (RTX 3070), in two or three runs each. Models are random, so students will see other numbers; the patterns are the point. Both notebooks also run from top to bottom with `MODEL = "fake"`: the model steps then show the rule, and steps 3 and 4 of notebook 11 print a one-line message. Steps 3 and 4 of notebook 11 read the model's token probabilities, which only local models (`ollama:`, `lmstudio:`) and `openai:` send; with a cloud model those two steps print a message and the rest works.
 
+## A plan for every tick (a network trained through the simulator)
+
+| notebook | what is in it | new code |
+|---|---|---|
+| [13_a_plan_for_every_tick.ipynb](13_a_plan_for_every_tick.ipynb) | a lap as a matrix (11 rows, one column per tick), a CNN encoder-decoder that writes a change to a lap for every tick (throttle, and where on the road to be), a copy of the simulator in PyTorch (the twin) whose lap time is the loss, and the exam in the real simulator. Also: why a plan with its eyes closed (throttle and steering) learns almost nothing, and a track where it does not work yet. About 60 min, most of it training. | `planner/` |
+
+Needs PyTorch, which is not in `requirements.txt` (a big download for two notebooks): `pip install torch`, the processor build is enough. Measured on `oval` (300 steps, seed 1): the exam mean goes from 20.08 s before training to 19.20 s; all 8 plans are clean and 0.10 to 1.67 s faster than the lap they were shown. With `plan="pedals"` (no follower) only 20.05 to 20.02 s. On `school` training does not work yet: the kept network is the one from before training. Training takes 5 to 7 minutes of processor time on the oval, 8 to 12 on school.
+
+| notebook | what is in it | new code |
+|---|---|---|
+| [14_cnn_against_transformer.ipynb](14_cnn_against_transformer.ipynb) | the same matrix, plan, twin and exam, with a vision transformer instead of the CNN: the matrix cut into patches of 8 ticks, attention (which part of the lap every patch looks at), a contest of the two networks on the same start laps, and three seeds each. About 45 min, most of it training. | `planner/vit.py` |
+
+Measured on `oval` (300 steps, seeds 1, 2, 3; the networks have 27,434 and 29,072 weights): the best exam of the CNN is 19.20 / 19.38 / 19.34 s, of the transformer 18.64 / 18.50 / 18.81 s. The transformer wins about 1.4 to 1.9 s per start lap against about 0.8 s, but its training is jumpier: 8 of its 36 exams had a crash, 2 of the CNN's. Neither works on `school`, and neither drives a track it was not trained on.
+
 **Slides:** open `slides/index.html` in a browser (works offline). Arrow keys move, `N` shows speaker notes, `F` is full screen. Several slides are interactive (sliders, clickable parts).
 
 **Race guide:** `slides/race_guide.html` (same keys) is the students' step-by-step guide for the competition: the rules, seven steps in notebook 6 from the first run to the result card, how to test an idea, and a second half on going deeper with small edits to the files in `driver/`. Every number and code change in it was measured with the course code.
@@ -134,6 +148,14 @@ cockpit/           numbers in, numbers out (notebooks 11 and 12)
   probe.py         one decision, looked at from inside: pieces, choices, sweeps, writers, the way back
   eyes.py          EYES_CONFIG, distance sensors, the rule, the quiz, a lap with the model at the wheel
   pictures.py      the pictures of notebooks 11 and 12
+planner/           a plan for every tick, learned from the lap time (notebooks 13 and 14)
+  matrix.py        one lap as a matrix: rows = what the driver feels and does, columns = ticks
+  follower.py      steers the car to the line of the plan
+  twin.py          the simulator again, in PyTorch: the lap time gets a gradient
+  net.py           the encoder and the decoder: convolutions (a CNN)
+  vit.py           the encoder and the decoder: a vision transformer (notebook 14)
+  train.py         CNN_CONFIG, the start laps, the training, the exam in the real simulator
+  pictures.py      the pictures of notebook 13
 racekit/           the world: do not change during the competition
   track.py         tracks (LAYOUTS: add your own)
   sim.py           the car physics and the lap clock

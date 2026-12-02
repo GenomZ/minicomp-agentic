@@ -4,3 +4,4 @@ jupyterlab
 ipykernel
 openai          # Ollama, LM Studio, MiniMax, OpenAI all use this client
 anthropic       # only needed for "anthropic:..." models
+# torch         # only for notebooks 13 and 14 (planner/): pip install torch  (left out here: it is a big download)
