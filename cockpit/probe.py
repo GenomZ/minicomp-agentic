@@ -63,8 +63,12 @@ def pieces(model, text):
     """The pieces (tokens) the model cuts `text` into.
     Trick: we ask the model to copy the text and look at the pieces of its answer.
     It writes with the same pieces it reads with."""
-    steps = _ask_with_choices(model, "Repeat the user's text exactly, character for character. Write nothing else.",
-                              text, json_only=False, max_tokens=4 * len(text) + 20)
+    try:
+        steps = _ask_with_choices(model, "Repeat the user's text exactly, character for character. Write nothing else.",
+                                  text, json_only=False, max_tokens=4 * len(text) + 20)
+    except llm.ModelError as error:
+        print(f"   ! {error}")
+        return []
     found = [piece for piece, _, _ in steps]
     if "".join(found).strip() != text.strip():
         print("note: the model did not copy the text exactly, so these pieces are only close.")
@@ -74,7 +78,11 @@ def pieces(model, text):
 def choices(model, facts, write=explained):
     """The model's answer piece by piece. For every piece: how sure the model was, and the
     other pieces it considered. Returns a list of (piece, probability, [(other piece, probability), ...])."""
-    return _ask_with_choices(model, TICK_SYSTEM, write(facts), json_only=True)
+    try:
+        return _ask_with_choices(model, TICK_SYSTEM, write(facts), json_only=True)
+    except llm.ModelError as error:
+        print(f"   ! {error}")
+        return []
 
 
 def _ask_with_choices(model, system, prompt, json_only, max_tokens=120):
@@ -99,8 +107,10 @@ def _ask_with_choices(model, system, prompt, json_only, max_tokens=120):
     return [(p.token, math.exp(p.logprob), [(c.token, math.exp(c.logprob)) for c in p.top_logprobs]) for p in content]
 
 
-def print_choices(steps, sure=0.99):
+def print_choices(steps, sure=0.95):
     """A table: every piece of the answer, how sure the model was, and what else it considered."""
+    if not steps:
+        return
     print(f"{'piece':<12} {'sure':>6}   other pieces it considered")
     for piece, chance, others in steps:
         rest = ", ".join(f"{o!r} {p:.0%}" for o, p in others if o != piece and p >= 0.005)

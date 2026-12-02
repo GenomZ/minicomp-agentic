@@ -24,6 +24,8 @@ BOXES = ["#cfe3fa", "#fde0cf", "#d7f0de", "#e6defa", "#f9ecc0"]       # one colo
 # ---------------------------------------------------------------------- notebook 11
 def pieces(found, title=""):
     """Every piece in its own coloured box. A line break in the text starts a new row."""
+    if not found:
+        return
     rows, row = [], []
     for piece in found:
         parts = piece.split("\n")
@@ -53,14 +55,18 @@ def pieces(found, title=""):
     ax.set_xlim(-0.05, min(max(width, 4), 13) - 0.3)
     ax.set_ylim(-len(rows) - 0.1, 0.05)
     ax.axis("off")
-    ax.set_title(title or f"{count} pieces (␣ = a space)", loc="left", fontsize=11, color=SOFT)
+    ax.set_title(title or f"{len(found)} pieces (␣ = a space; a line break is a piece too, or part of one)",
+                 loc="left", fontsize=11, color=SOFT)
     plt.show()
 
 
-def choices(steps, sure=0.99, most=4):
-    """Top: the answer piece by piece, darker = less sure. Bottom: the pieces that were a real choice,
+def choices(steps, sure=0.95, most=4):
+    """Top: the answer piece by piece, darker = less sure. Bottom: the (at most four) least sure pieces,
     with the other candidates the model considered."""
-    unsure = [k for k, (_, chance, _) in enumerate(steps) if chance < sure][:most]
+    if not steps:
+        return
+    unsure = sorted(k for k, (_, chance, _) in enumerate(steps) if chance < sure)
+    unsure = sorted(sorted(unsure, key=lambda k: steps[k][1])[:most])          # the least sure ones, in their order
     fig = plt.figure(figsize=(12, 4.6 if unsure else 1.6))
     top = fig.add_axes([0.02, 0.72 if unsure else 0.1, 0.96, 0.24 if unsure else 0.8])
     char = 1.0
@@ -82,6 +88,7 @@ def choices(steps, sure=0.99, most=4):
     for n, k in enumerate(unsure):
         ax = fig.add_axes([0.06 + n * 0.24, 0.1, 0.17, 0.42])
         piece, _, others = steps[k]
+        others = [(o, p) for o, p in others if p >= 0.005]                     # leave out what is below 0.5 %
         before = "".join(p for p, _, _ in steps[max(0, k - 4):k])
         names = [o.replace(" ", "␣") or "''" for o, _ in others][::-1]
         values = [p for _, p in others][::-1]

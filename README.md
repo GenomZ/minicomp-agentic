@@ -68,6 +68,18 @@ Every experiment is marked **(code)** or **(model)**. The (code) ones use the ru
 
 The learner is a normal driver function (`run_lap(track, learner.drive)`), so `show.lap`, `show.replay`, `show.compare` and `show.card` work as everywhere. Every "You should see" number in it was measured; with the same knobs the numbers repeat exactly, because the `seed` fixes the dice.
 
+## Numbers in, numbers out (how a model reads the car)
+
+| | what is in it | new code |
+|---|---|---|
+| [slides/numbers.html](slides/numbers.html) | about 25 min, same keys: how numbers become text and tokens, how the model writes its answer one piece at a time, temperature, the model as a function, how to write numbers for a model, the way back through the guard, distance sensors, and numbers that leak from the prompt into the answer | |
+| [11_numbers_in_numbers_out.ipynb](11_numbers_in_numbers_out.ipynb) | one decision of the tick driver, followed from the simulator to the model and back: the pieces (tokens) the model reads, the chances behind every digit it writes, the same question ten times, one number swept, four ways to write the same moment, messy answers through the guard. About 45 min. | `cockpit/probe.py`, `cockpit/pictures.py` |
+| [12_eyes_on_the_road.ipynb](12_eyes_on_the_road.ipynb) | a car with five distance sensors (metres of road before the edge), a rule that drives with nothing else, a quiz of eight moments for the model, with and without awareness, and a lap with the model at the wheel. About 45 min. | `cockpit/eyes.py`, `cockpit/pictures.py` |
+
+Notebook 12 has its own knobs in `EYES_CONFIG` (`cockpit/eyes.py`): `sensors` (where the distance sensors look), `reach`, `safe_factor` (the rule of thumb: safe speed in m/s = factor × metres of road straight ahead), `awareness`, `example` (the example answer in the instructions; its numbers leak into the answers), `think_every`. The rule alone, with `model = "fake"`, drives the oval in 23.70 s. Around `safe_factor` 1.5 it is about as fast as it gets while staying clean on all three tracks (`school` 34.58 s, `grand_prix` 50.75 s); from 2.5 it crashes on `school` and `grand_prix`.
+
+Every model number in the deck and in the "You should see" lines was measured with `llama3.1:8b` on a laptop graphics card (RTX 3070), in two or three runs each. Models are random, so students will see other numbers; the patterns are the point. Both notebooks also run from top to bottom with `MODEL = "fake"`: the model steps then show the rule, and steps 3 and 4 of notebook 11 print a one-line message. Steps 3 and 4 of notebook 11 read the model's token probabilities, which only local models (`ollama:`, `lmstudio:`) and `openai:` send; with a cloud model those two steps print a message and the rest works.
+
 **Slides:** open `slides/index.html` in a browser (works offline). Arrow keys move, `N` shows speaker notes, `F` is full screen. Several slides are interactive (sliders, clickable parts).
 
 **Race guide:** `slides/race_guide.html` (same keys) is the students' step-by-step guide for the competition: the rules, seven steps in notebook 6 from the first run to the result card, how to test an idea, and a second half on going deeper with small edits to the files in `driver/`. Every number and code change in it was measured with the course code.
@@ -118,6 +130,10 @@ lab/               reference experiments (notebooks 7 to 9): one short file per 
 rl/                the driver that learns (notebook 10)
   learner.py       RL_CONFIG, situation, actions, reward, the table, practice
   pictures.py      exam laps on the track, the learning curve, the table as a picture
+cockpit/           numbers in, numbers out (notebooks 11 and 12)
+  probe.py         one decision, looked at from inside: pieces, choices, sweeps, writers, the way back
+  eyes.py          EYES_CONFIG, distance sensors, the rule, the quiz, a lap with the model at the wheel
+  pictures.py      the pictures of notebooks 11 and 12
 racekit/           the world: do not change during the competition
   track.py         tracks (LAYOUTS: add your own)
   sim.py           the car physics and the lap clock
@@ -126,6 +142,7 @@ racekit/           the world: do not change during the competition
 slides/index.html  the deck
 slides/agents.html the background deck: what is an agent?
 slides/race_guide.html the race guide: what to do for the competition, step by step
+slides/numbers.html the deck for notebooks 11 and 12: how a model reads numbers and answers with numbers
 results/           result cards land here
 ```
 
