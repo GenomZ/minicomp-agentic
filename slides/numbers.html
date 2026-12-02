@@ -1,0 +1,740 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Numbers in, numbers out · Agentic Grand Prix</title>
+<style>
+  :root {
+    --bg: #f6f4ee; --card: #ffffff; --ink: #15171c; --soft: #5b606b; --line: #dcd7cb;
+    --accent: #f47230; --blue: #257de0; --deep: #0e3d7e; --red: #dc3c3d; --green: #0a8f2a;
+    --road: #e9e6de; --mono: ui-monospace, "Cascadia Code", Consolas, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #24262b; overflow: hidden;
+    font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; color: var(--ink); }
+  #stage { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; background: var(--bg);
+    transform-origin: center; overflow: hidden; }
+  .slide { position: absolute; inset: 0; padding: 56px 72px 64px; opacity: 0; visibility: hidden;
+    transition: opacity .35s ease; }
+  .slide.on { opacity: 1; visibility: visible; }
+  .kicker { font-size: 17px; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); font-weight: 700; margin-bottom: 10px; }
+  h1 { font-size: 78px; line-height: 1.02; margin: 0 0 18px; letter-spacing: -.02em; }
+  h2 { font-size: 44px; line-height: 1.1; margin: 0 0 20px; letter-spacing: -.015em; max-width: 1100px; }
+  h3 { margin: 0 0 8px; font-size: 16px; text-transform: uppercase; letter-spacing: .08em; color: var(--soft); font-weight: 600; }
+  p, li { font-size: 25px; line-height: 1.42; }
+  p { margin: 0 0 14px; }
+  .lead { font-size: 29px; color: var(--soft); max-width: 900px; }
+  .soft { color: var(--soft); }
+  .small { font-size: 19px; }
+  code, pre, .mono { font-family: var(--mono); }
+  pre { margin: 0; font-size: 16.5px; line-height: 1.5; white-space: pre-wrap; }
+  pre.dark { background: #15171c; color: #e9e6dd; border-radius: 12px; padding: 16px 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; }
+  .row { display: flex; gap: 28px; }
+  .grow { flex: 1; min-width: 0; }
+  canvas { display: block; }
+  .big { font-size: 64px; font-weight: 750; letter-spacing: -.02em; font-variant-numeric: tabular-nums; line-height: 1; }
+  .tag { display: inline-block; font-size: 15px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+  .tag.code { background: #e4edf9; color: var(--deep); }
+  .tag.model { background: #fde6d9; color: #a8430f; }
+  ul.clean { list-style: none; padding: 0; margin: 0; }
+  ul.clean li { padding: 7px 0 7px 34px; position: relative; }
+  ul.clean li::before { content: ""; position: absolute; left: 4px; top: 22px; width: 14px; height: 4px; border-radius: 2px; background: var(--accent); }
+  input[type=range] { width: 100%; accent-color: var(--accent); height: 28px; }
+  button { font: inherit; }
+  .btn { font-size: 18px; padding: 8px 16px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
+  .btn:hover { border-color: var(--ink); }
+  .btn.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  .hl { color: #ffb38a; } .dim { color: #8d929c; } .ok { color: #8fd6a0; }
+  .acc { color: var(--accent); }
+  @keyframes rise { to { opacity: 1; transform: none; } }
+  .up { opacity: 0; transform: translateY(10px); }
+  .slide.on .up { animation: rise .5s ease forwards; }
+
+  /* chrome */
+  #bar { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--accent); transition: width .3s ease; }
+  #count { position: absolute; right: 26px; bottom: 18px; font-size: 15px; color: var(--soft); font-variant-numeric: tabular-nums; }
+  #nav { position: absolute; left: 26px; bottom: 14px; display: flex; gap: 6px; opacity: .55; }
+  #nav button { width: 34px; height: 28px; border: 1px solid var(--line); border-radius: 7px; background: transparent; cursor: pointer; color: var(--soft); font-size: 15px; }
+  #nav button:hover { opacity: 1; color: var(--ink); border-color: var(--ink); }
+  #notes { position: absolute; left: 72px; right: 72px; bottom: 52px; background: #15171c; color: #f1efe9; border-radius: 12px;
+    padding: 14px 20px; font-size: 19px; line-height: 1.45; display: none; z-index: 5; }
+  #notes.on { display: block; }
+  aside.notes { display: none; }
+
+  /* the line of parts */
+  .pipe { display: flex; gap: 9px; align-items: stretch; margin: 4px 0 18px; }
+  .part { flex: 1; background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 12px 8px 10px; text-align: center;
+    cursor: pointer; transition: transform .25s, border-color .25s, box-shadow .25s; position: relative; }
+  .part b { display: block; font-size: 21px; margin-bottom: 6px; }
+  .part.on { border-color: var(--ink); transform: translateY(-6px); box-shadow: 0 10px 0 -4px var(--accent); }
+  .part.brain { background: #fff4ec; }
+  .part::after { content: "\203A"; position: absolute; right: -12px; top: 50%; transform: translateY(-50%); color: var(--soft); font-size: 22px; }
+  .part:last-child::after { content: ""; }
+  #pipeDetail { display: grid; grid-template-columns: 560px 1fr; gap: 28px; align-items: start; }
+  #pipeDetail pre { min-height: 190px; font-size: 19px; }
+
+  /* tokens */
+  .toks { font-family: var(--mono); line-height: 2.05; }
+  .tok { display: inline-block; padding: 0 5px; margin: 0 3px 5px 0; border-radius: 6px; white-space: pre; opacity: 0; transform: translateY(6px);
+    transition: opacity .25s, transform .25s; color: var(--ink); line-height: 1.6; }
+  .tok.in { opacity: 1; transform: none; }
+  .tok.c0 { background: #cfe3fa; } .tok.c1 { background: #fde0cf; } .tok.c2 { background: #d7f0de; } .tok.c3 { background: #e6defa; } .tok.c4 { background: #f9ecc0; }
+  .tok .sp { color: #8d929c; }
+  .tok.unsure { outline: 3px solid var(--accent); }
+
+  /* text with highlights */
+  #txt span.m { transition: background .3s, color .3s; border-radius: 4px; }
+  #txt.u span.u, #txt.s span.s, #txt.v span.v { background: #f47230; color: #15171c; }
+
+  /* bars */
+  .bar { display: grid; grid-template-columns: 90px 1fr 64px; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 20px; }
+  .bar .lbl { font-family: var(--mono); text-align: right; white-space: pre; }
+  .bar .trk { height: 26px; background: #efece4; border-radius: 6px; overflow: hidden; }
+  .bar .fill { height: 100%; width: 0; background: #c9c4b8; border-radius: 6px; transition: width .45s ease; }
+  .bar.pick .fill { background: var(--accent); }
+  .bar .pct { font-variant-numeric: tabular-nums; color: var(--soft); }
+
+  /* chips */
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 40px; }
+  .chip { font-family: var(--mono); font-size: 17px; padding: 3px 9px; border-radius: 7px; background: #efece4; }
+  .chip.a { background: #fde0cf; } .chip.b { background: #cfe3fa; }
+
+  /* tables */
+  table.t { border-collapse: collapse; width: 100%; font-size: 19px; }
+  table.t th { text-align: left; font-size: 15px; text-transform: uppercase; letter-spacing: .08em; color: var(--soft); padding: 6px 10px; font-weight: 600; }
+  table.t td { padding: 9px 10px; border-top: 1px solid var(--line); transition: background .3s, opacity .4s; }
+  table.t td.mono { font-size: 16.5px; }
+  table.t tr.hide td { opacity: 0; }
+  table.t tr.now td { background: #fff4ec; }
+
+  /* the quiz grid */
+  #quizGrid { border-collapse: separate; border-spacing: 6px 5px; width: 100%; margin-top: -6px; }
+  #quizGrid th { font-size: 15px; font-weight: 650; color: var(--soft); text-align: center; padding: 4px; cursor: pointer; line-height: 1.25; border-radius: 9px; transition: background .25s, color .25s; }
+  #quizGrid th.on { background: var(--ink); color: #fff; }
+  #quizGrid th b { display: block; font-size: 22px; }
+  #quizGrid td { font-family: var(--mono); font-size: 15px; text-align: center; padding: 6px 4px; border-radius: 8px; transition: opacity .3s; }
+  #quizGrid td.what { font-family: inherit; font-size: 17px; text-align: left; padding-left: 0; }
+  #quizGrid td.what small { display: block; color: var(--soft); font-size: 14px; }
+  #quizGrid td.yes { background: #dff3e3; }
+  #quizGrid td.no { background: #fbe1df; }
+  #quizGrid td.half { background: #fbeed6; }
+  #quizGrid.focus td.cell:not(.on) { opacity: .28; }
+
+  /* who does what */
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 10px; }
+  .pair > div { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 18px; font-size: 21px; display: flex; align-items: center; gap: 12px; }
+  .pair > div.none { background: transparent; border-style: dashed; color: var(--soft); }
+  .five { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
+  .five .card { padding: 18px 18px 16px; }
+  .five b { display: block; font-size: 20.5px; line-height: 1.25; margin: 12px 0 10px; }
+  .five span { display: block; font-size: 16.5px; line-height: 1.35; color: var(--soft); }
+
+  /* svg charts */
+  svg text { fill: var(--ink); }
+  .axis { stroke: #c4bfb2; stroke-width: 1.5; }
+  .gridl { stroke: #e7e3d9; stroke-width: 1; }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- 1 -->
+  <section class="slide" id="sTitle">
+    <div class="row" style="height:100%; align-items:center">
+      <div style="width:560px">
+        <div class="kicker">Agentic Grand Prix · inside the model</div>
+        <h1>Numbers in,<br>numbers out</h1>
+        <p class="lead">How a language model reads a speedometer, and how its answer becomes a steering angle.</p>
+        <p class="small soft" style="margin-top:26px">Every model number in this deck was measured with <span class="mono">llama3.1:8b</span> on a laptop: notebooks 11 and 12.</p>
+      </div>
+      <div class="grow"><canvas id="cvTitle" style="width:600px;height:470px"></canvas></div>
+    </div>
+    <aside class="notes">About 25 minutes, before notebooks 11 and 12. The car on the right is driven by llama3.1:8b, four answers per second, and the orange lines are its five distance sensors: that is notebook 12. The question of the deck: the car is numbers, the model is text. How do numbers get in, and how do numbers come out? Keys: arrows to move, N for these notes, F for full screen.</aside>
+  </section>
+
+  <!-- 2 -->
+  <section class="slide" id="sPipe">
+    <div class="kicker">The problem</div>
+    <h2>The car speaks numbers. The model speaks text.<br>Code translates, twice.</h2>
+    <div class="pipe" id="pipe"></div>
+    <div id="pipeDetail">
+      <pre class="dark" id="pipeShow"></pre>
+      <div>
+        <p style="font-size:27px; font-weight:650; margin-bottom:10px" id="pipeHead"></p>
+        <p class="soft" id="pipeText"></p>
+      </div>
+    </div>
+    <aside class="notes">One decision of the tick driver from notebook 5, 150 metres into the oval, at 30 m/s. Let it play once, then click back to step 4 and 5: those are the only two parts where the model is. Everything else is code, and every number the car gets back has passed through code twice. Keys 1 to 7 jump to a part.</aside>
+  </section>
+
+  <!-- 3 -->
+  <section class="slide" id="sText">
+    <div class="kicker">Step 1 · numbers become text</div>
+    <h2>Write numbers for a reader, not for a computer</h2>
+    <div class="row">
+      <div style="width:330px">
+        <h3>what the car knows</h3>
+        <pre class="dark" id="rawObs" style="font-size:18px"></pre>
+        <p class="small soft" style="margin-top:12px">Exact, and meaningless to a model. What should it do with <span class="mono">heading 2.31</span>?</p>
+      </div>
+      <div class="grow">
+        <h3>what the model reads</h3>
+        <div class="btns" id="txtBtns">
+          <button class="btn" data-k="u">units</button>
+          <button class="btn" data-k="s">signs, explained</button>
+          <button class="btn" data-k="v">the comparison, already done</button>
+        </div>
+        <pre class="dark" id="txt" style="font-size:19px; line-height:1.65"></pre>
+        <p class="small soft" style="margin-top:12px" id="txtNote"></p>
+      </div>
+    </div>
+    <aside class="notes">This is driver/awareness.py at work. Click the three buttons. Units: the model learned what "m/s" means from text, so it can tell a speed from a distance. Signs: minus on its own is ambiguous, "the road ahead is to the LEFT" is not. The verdict: code compared 30.0 with 31.1 and wrote "BELOW it: accelerate". We will see later what happens when we take that sentence away.</aside>
+  </section>
+
+  <!-- 4 -->
+  <section class="slide" id="sPieces">
+    <div class="kicker">Step 2 · text becomes pieces</div>
+    <h2>The model reads pieces of text, not numbers</h2>
+    <div class="btns" id="pieceBtns"></div>
+    <div class="card" style="min-height:250px">
+      <div class="toks" id="pieceShow" style="font-size:34px"></div>
+      <p class="soft small" id="pieceCount" style="margin-top:6px"></p>
+    </div>
+    <div class="row" style="margin-top:20px">
+      <p class="grow" style="font-size:23px">Every model has a fixed list of pieces, called <b>tokens</b>. Llama 3 has about 128,000. Every text is cut into pieces from that list before the model sees it.</p>
+      <p class="grow" style="font-size:23px">Llama 3 cuts a row of digits into groups of <b>at most three</b>, from the left. Other models cut differently: some use one piece per digit.</p>
+    </div>
+    <aside class="notes">These are the real pieces of llama3.1:8b. The trick to get them: we ask the model to copy the text and look at the pieces of its answer, because it writes with the same pieces it reads with (probe.pieces in notebook 11). Click 1234567: 123, 456, 7. For the model, 27.35 is not one value, it is three pieces. The space usually belongs to the word after it: shown as a small open box.</aside>
+  </section>
+
+  <!-- 5 -->
+  <section class="slide" id="sKnow">
+    <div class="kicker">What does the model know about 27?</div>
+    <h2>It learned numbers from reading, not from a calculator</h2>
+    <div class="row">
+      <div class="card grow up" style="animation-delay:.1s">
+        <h3>a calculator</h3>
+        <p class="mono" style="font-size:30px; margin:10px 0 6px">-18.4 / 20</p>
+        <p class="mono" style="font-size:44px; font-weight:700; margin:0 0 14px">= -0.92</p>
+        <p class="soft" style="font-size:21px">Exact. The same every time. Any number of digits.</p>
+      </div>
+      <div class="card grow up" style="animation-delay:.5s; background:#fff4ec">
+        <h3>llama3.1:8b, asked for the steering</h3>
+        <p style="font-size:21px; margin:6px 0 12px">The instructions say <span class="mono">steering = aim_angle / 20</span>, the text says <span class="mono">-18.4</span>. The model writes <span class="mono">-0.</span> and then picks the digits:</p>
+        <div id="knowBars"></div>
+      </div>
+    </div>
+    <p class="up" style="margin-top:18px; animation-delay:1s; font-size:23px" id="knowLine"></p>
+    <aside class="notes">During training the model read the pieces 18, 20 and 92 in billions of sentences. That is where its sense of numbers comes from: patterns, not arithmetic. Here the pattern is good: 48 percent for 92, which is right. But one time in five it would write -0.9, and with more digits or a longer sum it gets less reliable. The 9.11 against 9.9 question is a famous test: llama3.1:8b gets it right, with 6 percent left for the wrong answer. Conclusion for agents: let code calculate.</aside>
+  </section>
+
+  <!-- 6 -->
+  <section class="slide" id="sGen">
+    <div class="kicker">Step 3 · the model answers</div>
+    <h2>The answer is written one piece at a time</h2>
+    <div class="card" style="padding:14px 20px; margin-bottom:18px"><div class="toks" id="genRow" style="font-size:30px; min-height:58px"></div></div>
+    <div class="row">
+      <div style="width:560px">
+        <h3 id="genAfter">the chances for the next piece</h3>
+        <div id="genBars"></div>
+      </div>
+      <div class="grow">
+        <p style="font-size:27px; font-weight:650" id="genHead"></p>
+        <p class="soft" id="genText"></p>
+        <div class="btns" style="margin-top:14px"><button class="btn" id="genAgain">again</button><button class="btn" id="genStep">one piece</button></div>
+      </div>
+    </div>
+    <aside class="notes">Real numbers from llama3.1:8b at temperature 0, the same moment as before. The JSON pieces are 100 percent sure: the model has seen that pattern a million times. The decisions are in three pieces. The digit after "throttle": 56 percent 1, 44 percent 0: brake or accelerate is almost a coin toss, although the text said "accelerate". The minus sign of the steering: that single piece decides left or right, 84 percent. And the digits 92: right, at 48 percent. Click "one piece" to go slowly.</aside>
+  </section>
+
+  <!-- 7 -->
+  <section class="slide" id="sTemp">
+    <div class="kicker">Temperature</div>
+    <h2>Temperature turns the chances into dice</h2>
+    <div class="row" style="align-items:center; margin-bottom:12px">
+      <div style="width:360px"><input type="range" id="tempSlider" min="0" max="1.5" step="0.05" value="1"></div>
+      <div class="big" id="tempValue" style="font-size:40px; width:250px"></div>
+      <button class="btn" id="tempRoll">roll 20 times</button>
+    </div>
+    <div class="row">
+      <div class="card grow">
+        <h3>the digit after "throttle":</h3>
+        <div id="tempA"></div>
+        <div class="chips" id="rollA"></div>
+      </div>
+      <div class="card grow">
+        <h3>the sign of the steering</h3>
+        <div id="tempB"></div>
+        <div class="chips" id="rollB"></div>
+      </div>
+    </div>
+    <p style="margin-top:16px; font-size:22px" class="soft" id="tempNote"></p>
+    <aside class="notes">Move the slider. At 0 the most likely piece always wins: the same answer every time. At 1 the dice use the model's own chances. Above 1 the chances get flatter, below 1 sharper. Press roll a few times at temperature 1: roughly one roll in six steers right instead of left. That is what happened in notebook 11: at temperature 1, two of ten answers steered right. Cloud models in the course do not get a temperature and use their own setting.</aside>
+  </section>
+
+  <!-- 8 -->
+  <section class="slide" id="sSweep">
+    <div class="kicker">The model as a function</div>
+    <h2 style="margin-bottom:12px">Change one number, keep the rest, watch the answer</h2>
+    <div class="btns" id="sweepBtns"></div>
+    <div class="row">
+      <svg id="sweepSvg" viewBox="0 0 700 380" width="700" height="380"></svg>
+      <div class="grow">
+        <p style="font-size:26px; font-weight:650" id="sweepHead"></p>
+        <p class="soft" style="font-size:21px" id="sweepText"></p>
+        <p class="small" style="margin-top:14px"><span style="color:#5b606b">- - -</span> the rule in the instructions<br><span style="color:var(--accent)">&#9679;</span> llama3.1:8b, 17 or 13 questions<br><span style="color:var(--red)">&#9711;</span> the example answer from the instructions</p>
+      </div>
+    </div>
+    <aside class="notes">Each dot is one question to the model: the same moment, only one number changed. First tab: inside plus minus 15 degrees the model computes aim divided by 20 exactly. But at minus 20 degrees it answered 0.5 and minus 0.2, which is the example answer in its instructions, and at 20 and 25 it did not steer at all. Third and fourth tab: with the verdict sentence it flips from accelerate to brake at the right speed. Without it, as bare JSON, it brakes at 10 m/s.</aside>
+  </section>
+
+  <!-- 9 -->
+  <section class="slide" id="sWriters">
+    <div class="kicker">The same moments, written four ways</div>
+    <h2 style="margin-bottom:12px">How you write the numbers changes the decision</h2>
+    <div class="row">
+      <div style="width:560px" id="writerList"></div>
+      <div class="grow">
+        <h3 id="writerHead"></h3>
+        <pre class="dark" id="writerShow" style="font-size:17px; min-height:200px"></pre>
+        <p class="small soft" style="margin-top:10px" id="writerText"></p>
+      </div>
+    </div>
+    <aside class="notes">Eight moments on the school track, four too fast and four too slow, each with a clear right answer. Two runs of the same 32 questions: the bars show both, so you can see how much is chance. Explained text: every decision right, both runs. Bare numbers and JSON: the model has the numbers but has to compare them itself, and gets the throttle wrong much more often. Words only: perfect throttle, because "much too fast" is easy, but the steering suffers: "a little to the left" is not a number it can divide by 20.</aside>
+  </section>
+
+  <!-- 10 -->
+  <section class="slide" id="sBack">
+    <div class="kicker">Step 4 · the way back</div>
+    <h2 style="margin-bottom:14px">Text becomes numbers again: code reads and checks</h2>
+    <table class="t" id="backTable">
+      <tr><th style="width:560px">the model wrote</th><th style="width:190px">the car gets</th><th>why</th></tr>
+    </table>
+    <p style="margin-top:16px; font-size:23px" class="up" id="backNote">Line 4: the model wanted full power, and the car <b>rolls</b>. The guard keeps every number inside its limits. It does not understand what the model meant.</p>
+    <aside class="notes">This is llm.read_json and guard.check_controls, the same code as in the tick driver. Words around the JSON do not matter. A number that is too big is clipped. A word instead of a number becomes 0, and so does a missing number. No JSON at all: the driver prints a warning and the rule decides that tick, so the car never stops. Point at line 4: safe is not the same as right.</aside>
+  </section>
+
+  <!-- 11 -->
+  <section class="slide" id="sEyes">
+    <div class="kicker">Notebook 12 · eyes on the road</div>
+    <h2 style="margin-bottom:12px">Five distance sensors, one model, every tick</h2>
+    <div class="row">
+      <canvas id="cvEyes" style="width:600px;height:430px"></canvas>
+      <div class="grow">
+        <h3>what the model reads <span class="soft" style="text-transform:none; letter-spacing:0" id="eyesClock"></span></h3>
+        <pre class="dark" id="eyesText" style="font-size:16px; min-height:182px"></pre>
+        <h3 style="margin-top:14px">what it answers</h3>
+        <pre class="dark" id="eyesAnswer" style="font-size:17px; min-height:44px"></pre>
+        <p class="small soft" style="margin-top:10px" id="eyesNote"></p>
+      </div>
+    </div>
+    <aside class="notes">No aiming angle, no safe speed from code: only five distances, like a robot vacuum. Each orange line is a sensor: metres of road before the edge, in that direction. On the straight both sides are equal and the road ahead is long. In the bend the inside sees further and the road ahead gets short. This is the real lap: llama3.1:8b, one answer per tick, with the awareness lines on. A rule with the same five numbers does the oval in 23.7 seconds.</aside>
+  </section>
+
+  <!-- 12 -->
+  <section class="slide" id="sQuiz">
+    <div class="kicker">A quiz of eight moments</div>
+    <h2 style="margin-bottom:14px">Can the model understand distances?</h2>
+    <table id="quizGrid"></table>
+    <p style="margin-top:8px; font-size:21px" class="soft" id="quizNote"></p>
+    <aside class="notes">Eight moments with a clear right answer, three of them mirror pairs: the same numbers with left and right swapped. Click the column headers. With awareness, code has compared left with right and speed with distance, and the model gets everything right. With only the distances it is lost: in this run it steered right in all eight, whatever the road did. Its points there are luck. The example column is the next slide.</aside>
+  </section>
+
+  <!-- 13 -->
+  <section class="slide" id="sAnchor">
+    <div class="kicker">Watch out</div>
+    <h2>Numbers in a prompt leak into the answer</h2>
+    <div class="row">
+      <div style="width:520px">
+        <h3>the last line of the instructions</h3>
+        <pre class="dark" style="font-size:18px">Answer with ONE JSON object and nothing else,
+like this: <span class="hl">{"throttle": 0.5, "steering": -0.2}</span></pre>
+        <h3 style="margin-top:22px">and in notebook 11</h3>
+        <ul class="clean">
+          <li style="font-size:20px">aim angle -20 degrees: it answered <span class="mono acc">0.5, -0.2</span></li>
+          <li style="font-size:20px">speed 30 m/s: <span class="mono acc">0.5, -0.2</span></li>
+          <li style="font-size:20px">the numbers as JSON: throttle <span class="mono acc">0.5</span> in 17 of 17</li>
+        </ul>
+      </div>
+      <div class="grow">
+        <h3>the quiz with only the distances: eight different moments</h3>
+        <table class="t" id="anchorTable"></table>
+      </div>
+    </div>
+    <p class="up" style="margin-top:14px; animation-delay:4.2s; font-size:23px">When the model does not know what to do, it copies the numbers it was shown. The fix in notebook 12: an example without numbers, <span class="mono" style="font-size:19px">{"throttle": &lt;from -1 to 1&gt;, ...}</span></p>
+    <aside class="notes">This is one real run of the quiz from the previous slide, with only the distances. Eight different situations, eight times exactly the example. In another run it answered steering +0.5 every time instead. Either way, the model has no idea and fills in something that looks right. Any example in a prompt is a strong hint. With awareness on, the same instructions were no problem: the model knew what to do and did not need to copy.</aside>
+  </section>
+
+  <!-- 14 -->
+  <section class="slide" id="sWho">
+    <div class="kicker">So who does what?</div>
+    <h2 style="margin-bottom:16px">Code measures, compares and checks. The model follows the meaning.</h2>
+    <div class="pair"><div><span class="tag code">code</span> measure: sensors, the simulator</div><div class="none">the model cannot see the track</div></div>
+    <div class="pair"><div><span class="tag code">code</span> calculate and compare: awareness</div><div class="none">it can, but not reliably: patterns, not arithmetic</div></div>
+    <div class="pair"><div><span class="tag code">code</span> write numbers with units, signs and meaning</div><div><span class="tag model">model</span> read the situation, follow the meaning</div></div>
+    <div class="pair"><div class="none">a rule only knows the cases you wrote</div><div><span class="tag model">model</span> weigh things nobody wrote a rule for</div></div>
+    <div class="pair"><div><span class="tag code">code</span> read the answer, clip it, have a fallback</div><div class="none">the model can answer anything</div></div>
+    <aside class="notes">The same lesson as notebook 5, from the side of the numbers. On the race track the rule wins at every tick: five distances, eight lines, 23.7 seconds. The model earns its place where there is something to weigh, like the corner speeds of the lap driver with memory and laps left. Wherever a number goes in or comes out, code is there.</aside>
+  </section>
+
+  <!-- 15 -->
+  <section class="slide" id="sRecap">
+    <div class="kicker">Take home</div>
+    <h2>Five things about numbers and language models</h2>
+    <div class="five" style="margin-top:24px">
+      <div class="card up" style="animation-delay:.1s"><div class="big acc">1</div><b>A model reads pieces, not numbers.</b><span>27.35 is 27 . 35. It knows them from reading, not from a calculator.</span></div>
+      <div class="card up" style="animation-delay:.3s"><div class="big acc">2</div><b>Every piece is a choice.</b><span>Brake or accelerate was one digit, at 56 %. Temperature rolls the dice.</span></div>
+      <div class="card up" style="animation-delay:.5s"><div class="big acc">3</div><b>Write numbers with meaning.</b><span>Units, signs, and the comparison already done by code.</span></div>
+      <div class="card up" style="animation-delay:.7s"><div class="big acc">4</div><b>Numbers in the prompt leak.</b><span>An example answer is a strong hint. Lost, the model copies it.</span></div>
+      <div class="card up" style="animation-delay:.9s"><div class="big acc">5</div><b>Code checks what comes back.</b><span>Find the JSON, clip the numbers, have a fallback.</span></div>
+    </div>
+    <p class="lead up" style="margin-top:28px; animation-delay:1.3s; max-width:1100px">Now try it: <b>11_numbers_in_numbers_out.ipynb</b>, then <b>12_eyes_on_the_road.ipynb</b>. One run is an anecdote: run it twice, and try another model.</p>
+    <aside class="notes">Every number in this deck came from one laptop and one model, llama3.1:8b. A bigger model will do better on the bare distances and the JSON: that is a good experiment for the students, and the notebooks are built for it. Change MODEL and run the quiz.</aside>
+  </section>
+
+  <div id="notes"></div>
+  <div id="nav"><button id="prev" aria-label="previous">&#8249;</button><button id="next" aria-label="next">&#8250;</button></div>
+  <div id="count"></div>
+  <div id="bar"></div>
+</div>
+
+<script>
+/* measured with llama3.1:8b (notebooks 11 and 12) and the oval track */
+const D = /*DATA*/null;
+
+/* ---------------------------------------------------------------- deck engine */
+const stage = document.getElementById("stage");
+const slides = [...document.querySelectorAll(".slide")];
+const hooks = slides.map(() => ({}));
+const hook = (id, h) => { hooks[slides.indexOf(document.getElementById(id))] = h; };
+const $ = id => document.getElementById(id);
+let current = -1;
+function fit() {
+  const s = Math.min(innerWidth / 1280, innerHeight / 720);
+  stage.style.transform = `translate(-50%, -50%) scale(${s})`;
+}
+function go(i) {
+  i = Math.max(0, Math.min(slides.length - 1, i));
+  if (i === current) return;
+  if (current >= 0) { slides[current].classList.remove("on"); hooks[current].leave && hooks[current].leave(); }
+  current = i;
+  slides[i].classList.add("on");
+  hooks[i].enter && hooks[i].enter();
+  $("bar").style.width = (100 * (i + 1) / slides.length) + "%";
+  $("count").textContent = (i + 1) + " / " + slides.length;
+  const note = slides[i].querySelector("aside.notes");
+  $("notes").textContent = note ? note.textContent : "";
+  history.replaceState(null, "", "#" + (i + 1));
+}
+addEventListener("resize", fit);
+addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") { if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return; e.target.blur(); }
+  if (["ArrowRight", "PageDown", " "].includes(e.key)) { e.preventDefault(); go(current + 1); }
+  else if (["ArrowLeft", "PageUp"].includes(e.key)) { e.preventDefault(); go(current - 1); }
+  else if (e.key === "Home") go(0);
+  else if (e.key === "End") go(slides.length - 1);
+  else if (e.key.toLowerCase() === "n") $("notes").classList.toggle("on");
+  else if (e.key.toLowerCase() === "f") { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); }
+  else if (hooks[current].key) hooks[current].key(e.key);
+});
+$("prev").onclick = () => go(current - 1);
+$("next").onclick = () => go(current + 1);
+
+/* ---------------------------------------------------------------- helpers */
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const svgEl = (name, attrs, text) => { const e = document.createElementNS("http://www.w3.org/2000/svg", name);
+  for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+const esc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const pct = p => p >= 0.995 ? "100 %" : p < 0.005 ? "<1 %" : Math.round(p * 100) + " %";
+const show = p => esc(p).replace(/ /g, '<span class="sp">␣</span>').replace(/\n/g, '<span class="sp">↵</span>');
+/* token boxes; returns the spans so they can be animated */
+function tokens(box, pieces, opts = {}) {
+  box.innerHTML = "";
+  return pieces.map((p, i) => { const t = el("span", "tok c" + (i % 5), show(p)); box.appendChild(t);
+    if (opts.unsure && opts.unsure[i]) t.classList.add("unsure"); if (opts.now) t.classList.add("in"); return t; });
+}
+function stagger(spans, ms) { const timers = spans.map((s, i) => setTimeout(() => s.classList.add("in"), i * ms)); return () => timers.forEach(clearTimeout); }
+function bars(box, list, pick) {     /* list: [[label, chance], ...] */
+  box.innerHTML = "";
+  const rows = list.map(([label, p]) => { const r = el("div", "bar" + (label === pick ? " pick" : ""));
+    r.innerHTML = `<span class="lbl">${show(label)}</span><span class="trk"><span class="fill"></span></span><span class="pct">${pct(p)}</span>`;
+    box.appendChild(r); return [r.querySelector(".fill"), p]; });
+  requestAnimationFrame(() => requestAnimationFrame(() => rows.forEach(([f, p]) => f.style.width = Math.max(0.5, p * 100) + "%")));
+}
+const SENSORS = [-60, -30, 0, 30, 60];
+const sensorName = a => a === 0 ? "ahead" : `${Math.abs(a)} ${a < 0 ? "left" : "right"}`;
+
+/* ---------------------------------------------------------------- track drawing */
+function setup(canvas) {
+  const w = parseFloat(canvas.style.width), h = parseFloat(canvas.style.height), dpr = Math.max(2, devicePixelRatio || 1);
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const g = canvas.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const pts = D.track.left.concat(D.track.right);
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const k = Math.min((w - 30) / (x1 - x0), (h - 30) / (y1 - y0));
+  const ox = (w - k * (x1 - x0)) / 2, oy = (h - k * (y1 - y0)) / 2;
+  return { g, w, h, k, P: (x, y) => [ox + (x - x0) * k, h - oy - (y - y0) * k] };
+}
+function trace(V, pts) { V.g.beginPath(); pts.forEach((p, i) => { const q = V.P(p[0], p[1]); i ? V.g.lineTo(q[0], q[1]) : V.g.moveTo(q[0], q[1]); }); }
+function road(V) {
+  const g = V.g; g.clearRect(0, 0, V.w, V.h);
+  trace(V, D.track.left.concat(D.track.right.slice().reverse())); g.fillStyle = "#e9e6de"; g.fill("evenodd");
+  g.lineWidth = 1.2; g.strokeStyle = "#c4bfb2"; trace(V, D.track.left); g.stroke(); trace(V, D.track.right); g.stroke();
+  g.lineWidth = 4; g.strokeStyle = "#15171c"; trace(V, D.track.start); g.stroke();
+}
+function shade(v) { const f = Math.max(0, Math.min(1, v / 40));
+  return `rgb(${Math.round(190 - 176 * f)},${Math.round(218 - 157 * f)},${Math.round(250 - 124 * f)})`; }
+function at(lap, now) {
+  let lo = 0, hi = lap.t.length - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; lap.t[m] <= now ? lo = m : hi = m - 1; }
+  const i = Math.min(lo, lap.t.length - 2);
+  const f = Math.max(0, Math.min(1, (now - lap.t[i]) / Math.max(lap.t[i + 1] - lap.t[i], 1e-6)));
+  let dh = lap.h[i + 1] - lap.h[i]; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
+  return { i, x: lap.x[i] + f * (lap.x[i + 1] - lap.x[i]), y: lap.y[i] + f * (lap.y[i + 1] - lap.y[i]), h: lap.h[i] + f * dh, v: lap.v[i] };
+}
+function drawCar(V, lap, now) {
+  const g = V.g, c = at(lap, now);
+  g.lineWidth = 4; g.lineCap = "round";
+  for (let j = 1; j <= c.i; j++) {
+    const a = V.P(lap.x[j - 1], lap.y[j - 1]), b = V.P(lap.x[j], lap.y[j]);
+    g.strokeStyle = shade(lap.v[j]); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+  }
+  const row = D.rows[Math.min(c.i, D.rows.length - 1)];
+  g.lineWidth = 2; g.strokeStyle = "#f47230"; g.fillStyle = "#f47230";
+  row.seen.forEach((d, k) => { const dir = c.h - SENSORS[k] * Math.PI / 180;
+    const a = V.P(c.x, c.y), b = V.P(c.x + d * Math.cos(dir), c.y + d * Math.sin(dir));
+    g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); g.beginPath(); g.arc(b[0], b[1], 3.2, 0, 7); g.fill(); });
+  const q = V.P(c.x, c.y);
+  g.save(); g.translate(q[0], q[1]); g.rotate(-c.h); g.fillStyle = "#15171c"; g.strokeStyle = "#fff"; g.lineWidth = 2;
+  g.beginPath(); g.roundRect(-11, -6, 22, 12, 4); g.fill(); g.stroke(); g.restore();
+  return { c, row };
+}
+function player(draw, rate) {
+  let raf = 0, last = 0, now = 0;
+  const tick = ts => { now += rate * Math.min(0.1, (ts - last) / 1000); last = ts; now = draw(now); raf = requestAnimationFrame(tick); };
+  return { enter() { last = performance.now(); now = 0; raf = requestAnimationFrame(tick); }, leave() { cancelAnimationFrame(raf); } };
+}
+const lapEnd = D.lap.t[D.lap.t.length - 1];
+
+/* ---------------------------------------------------------------- 1 title */
+{ const V = setup($("cvTitle"));
+  hook("sTitle", player(now => { road(V); drawCar(V, D.lap, Math.min(now, lapEnd)); return now > lapEnd + 1.5 ? 0 : now; }, 1.6)); }
+
+/* ---------------------------------------------------------------- 2 the line of parts */
+{ const o = D.obs, f = D.facts, lines = D.text.split("\n");
+  const aimPieces = D.textPieces.slice(D.textPieces.indexOf("aim"), D.textPieces.indexOf(")\n") + 1);
+  const parts = [
+    { n: "Simulator", t: "code", show: `x        ${o.x.toFixed(1)}\ny        ${o.y.toFixed(1)}\nheading  ${o.heading.toFixed(2)}\nspeed    ${o.speed.toFixed(1)}\nindex    ${o.index}`,
+      head: "Where the car is: exact numbers.", text: "Useful for code. Meaningless for a model: what should it do with heading 2.31?" },
+    { n: "Senses", t: "code", show: `speed       ${f.speed}\nsafe_speed  ${f.safe_speed}\naim_angle   ${f.aim_angle}\noffset      ${f.offset}\nedge        ${f.edge}`,
+      head: "Code does the geometry.", text: "Where to aim (18.4 degrees to the left), how fast is safe (31.1 m/s), how far to the edge. Rounded to one decimal." },
+    { n: "Awareness", t: "code", show: lines.slice(0, 2).concat(lines[3]).join("\n"),
+      head: "Numbers become sentences.", text: "Every number gets a unit, every sign is explained, and code has already compared the speeds." },
+    { n: "Pieces", t: "model", pieces: aimPieces,
+      head: "The model reads pieces of text.", text: "Not numbers, not letters: pieces from a fixed list. -18.4 is four pieces: ␣-  18  .  4" },
+    { n: "Model", t: "model", show: `{"throttle": ?\n\n  1   56 %\n  0   44 %`,
+      head: "It writes the answer piece by piece.", text: "Before every piece it gives each piece of its list a chance, and one is picked. Brake or accelerate was one digit." },
+    { n: "read_json", t: "code", show: `${esc(D.answer)}\n\n<span class="dim">-> a Python dict</span>\n{'throttle': 1, 'steering': -0.92}`,
+      head: "Code finds the JSON in the text.", text: "Words around it are ignored. No JSON at all: the rule decides this tick." },
+    { n: "Guard", t: "code", show: `throttle  1.0\nsteering -0.92\n\n<span class="dim">-> the car, for the next 0.25 s</span>`,
+      head: "Code checks every number.", text: "Both between -1 and +1, or they are clipped. Then the car moves a quarter of a second, and it all starts again." } ];
+  const pipe = $("pipe"); let sel = 0, timer = 0;
+  parts.forEach((p, i) => { const e = el("div", "part" + (p.t === "model" ? " brain" : ""), `<b>${p.n}</b><span class="tag ${p.t}">${p.t}</span>`);
+    e.onclick = () => { clearInterval(timer); pick(i); }; pipe.appendChild(e); });
+  function pick(i) { sel = i; [...pipe.children].forEach((e, j) => e.classList.toggle("on", j === i)); const p = parts[i];
+    const box = $("pipeShow");
+    if (p.pieces) { box.innerHTML = '<div class="toks" style="font-size:24px; line-height:2.2"></div>'; const s = tokens(box.firstChild, p.pieces); s.forEach(t => t.style.color = "#15171c"); stagger(s, 90); }
+    else box.innerHTML = p.show;
+    $("pipeHead").textContent = p.head; $("pipeText").textContent = p.text; }
+  hook("sPipe", { enter() { pick(0); clearInterval(timer); timer = setInterval(() => pick((sel + 1) % parts.length), 3800); }, leave() { clearInterval(timer); },
+    key(k) { if (k >= "1" && k <= "7") { clearInterval(timer); pick(+k - 1); } } }); }
+
+/* ---------------------------------------------------------------- 3 text for a reader */
+{ const o = D.obs;
+  $("rawObs").textContent = `x        ${o.x.toFixed(2)}\ny        ${o.y.toFixed(2)}\nheading  ${o.heading.toFixed(4)}\nspeed    ${o.speed.toFixed(2)}\nindex    ${o.index}\noffset   ${o.offset.toFixed(2)}`;
+  let html = esc(D.text);
+  const mark = (re, cls) => { html = html.replace(re, m => `<span class="m ${cls}">${m}</span>`); };
+  mark(/ (m\/s|degrees|m)(?=[ \n);,]|$)/g, "u");
+  mark(/\(the road ahead is to the [A-Z]+\)|\(\+ = right\)|LEFT, you are in it/g, "s");
+  mark(/you are [0-9.]+ m\/s [A-Z]+ it: [a-z]+/g, "v");
+  $("txt").innerHTML = html;
+  const notes = { u: "A unit tells the model what kind of number it is: a speed, an angle, a distance.",
+    s: "\"-18.4\" alone is a puzzle. \"The road ahead is to the LEFT\" is not.",
+    v: "Code compared 30.0 with 31.1 and wrote the verdict. The model only has to follow a word." };
+  const btns = [...document.querySelectorAll("#txtBtns .btn")]; let n = 0, timer = 0;
+  const pick = k => { $("txt").className = "dark " + k; btns.forEach(b => b.classList.toggle("on", b.dataset.k === k)); $("txtNote").textContent = notes[k]; };
+  btns.forEach(b => b.onclick = () => { clearInterval(timer); pick(b.dataset.k); });
+  hook("sText", { enter() { n = 0; pick("u"); clearInterval(timer); timer = setInterval(() => pick(["u", "s", "v"][++n % 3]), 3600); }, leave() { clearInterval(timer); } }); }
+
+/* ---------------------------------------------------------------- 4 pieces */
+{ const examples = Object.assign({}, D.pieces, { "the whole text": D.textPieces });
+  const names = Object.keys(examples), box = $("pieceShow"), btns = $("pieceBtns"); let stop = () => {}, sel = 0, timer = 0;
+  names.forEach((n, i) => { const b = el("button", "btn mono", esc(n)); b.style.fontSize = "18px"; b.onclick = () => { clearInterval(timer); pick(i); }; btns.appendChild(b); });
+  function pick(i) { sel = i; stop(); [...btns.children].forEach((b, j) => b.classList.toggle("on", j === i));
+    const p = examples[names[i]], whole = names[i] === "the whole text";
+    box.style.fontSize = whole ? "17px" : "40px"; box.style.lineHeight = whole ? "1.9" : "2.1";
+    stop = stagger(tokens(box, p), whole ? 25 : 260);
+    $("pieceCount").textContent = `${p.length} pieces` + (whole ? ": the text of one moment, as the tick driver sends it" : ""); }
+  hook("sPieces", { enter() { pick(0); clearInterval(timer); timer = setInterval(() => pick((sel + 1) % names.length), 4200); }, leave() { clearInterval(timer); stop(); } }); }
+
+/* ---------------------------------------------------------------- 5 knowledge from reading */
+{ const digits = D.choices.find(s => s[0] === "92");
+  hook("sKnow", { enter() { bars($("knowBars"), digits[2], "92");
+    const b = D.bigger;
+    $("knowLine").innerHTML = `And <span class="mono">"Which number is bigger: 9.11 or 9.9?"</span> llama3.1:8b answers <b class="mono">9.9</b>: right. Its last piece was <span class="mono">9</span> at ${pct(b.p)}, with ${pct(b.wrong)} left for <span class="mono">11</span>.`; } }); }
+
+/* ---------------------------------------------------------------- 6 one piece at a time */
+{ const steps = D.choices, row = $("genRow"); let k = 0, timer = 0, spans = [];
+  const says = i => { const [p, c] = steps[i];
+    if (p === "1") return ["Brake or accelerate?", `One single piece: ${pct(c)} for 1, ${pct(steps[i][2].find(o => o[0] === "0")[1])} for 0. Almost a coin toss, although the text said "accelerate".`];
+    if (p === " -") return ["Left or right?", `One piece decides it: the minus sign, ${pct(c)} sure. The other ${pct(1 - c)} would steer right.`];
+    if (p === "92") return ["How much?", `${pct(c)} for 92. And -0.92 is exactly -18.4 / 20, as the instructions say.`];
+    if (c < 0.99) return ["A small choice", `${pct(c)} for this piece.`];
+    return ["Sure", "JSON syntax: the model has seen this pattern countless times."]; };
+  function showPiece(i) {
+    spans.forEach((s, j) => s.classList.toggle("in", j <= i));
+    const [p, c, others] = steps[i];
+    $("genAfter").textContent = "the chances for the piece after " + JSON.stringify(steps.slice(Math.max(0, i - 3), i).map(s => s[0]).join(""));
+    bars($("genBars"), others.filter(o => o[1] >= 0.003).slice(0, 5), p);
+    const [h, t] = says(i); $("genHead").textContent = h; $("genText").textContent = t; }
+  function play() { clearTimeout(timer); k = 0; spans = tokens(row, steps.map(s => s[0]), { unsure: steps.map(s => s[1] < 0.99) });
+    const next = () => { if (k >= steps.length) return; showPiece(k); const wait = steps[k][1] < 0.99 ? 3000 : 420; k++; timer = setTimeout(next, wait); };
+    next(); }
+  $("genAgain").onclick = play;
+  $("genStep").onclick = () => { clearTimeout(timer); if (k >= steps.length) { play(); clearTimeout(timer); return; } showPiece(k); k++; };
+  hook("sGen", { enter: play, leave() { clearTimeout(timer); } }); }
+
+/* ---------------------------------------------------------------- 7 temperature */
+{ const digit = D.choices.find(s => s[0] === "1"), sign = D.choices.find(s => s[0] === " -");
+  const A = digit[2].filter(o => o[1] >= 0.003), B = sign[2].filter(o => o[1] >= 0.003);
+  const heat = (list, T) => { if (T < 0.02) return list.map((o, i) => [o[0], i === 0 ? 1 : 0]);
+    const w = list.map(o => Math.pow(o[1], 1 / T)), s = w.reduce((a, b) => a + b, 0); return list.map((o, i) => [o[0], w[i] / s]); };
+  const draw = list => { let r = Math.random(), i = 0; while (i < list.length - 1 && r > list[i][1]) { r -= list[i][1]; i++; } return list[i][0]; };
+  const slider = $("tempSlider");
+  function update() { const T = +slider.value; $("tempValue").textContent = "temperature " + T.toFixed(2);
+    bars($("tempA"), heat(A, T), null); bars($("tempB"), heat(B, T).map(([p, c]) => [p === " -" ? "␣- left" : p === " " ? "␣ right" : p, c]), null);
+    $("tempNote").textContent = T < 0.02 ? "Temperature 0: the most likely piece always wins. Measured: 10 questions, 10 times the same answer."
+      : Math.abs(T - 1) < 0.03 ? "Temperature 1: the model's own chances. Measured: 10 questions, 2 of them steered right instead of left."
+      : T < 1 ? "Below 1: the favourite gets stronger." : "Above 1: the chances get flatter, the answers more random."; }
+  function roll() { const T = +slider.value, a = heat(A, T), b = heat(B, T); $("rollA").innerHTML = ""; $("rollB").innerHTML = "";
+    for (let i = 0; i < 20; i++) { setTimeout(() => {
+      const x = draw(a); $("rollA").appendChild(el("span", "chip " + (x === "1" ? "a" : "b"), esc(x)));
+      const y = draw(b); $("rollB").appendChild(el("span", "chip " + (y === " -" ? "a" : "b"), y === " -" ? "left" : "right")); }, i * 70); } }
+  slider.oninput = () => { update(); $("rollA").innerHTML = ""; $("rollB").innerHTML = ""; };
+  $("tempRoll").onclick = roll;
+  hook("sTemp", { enter() { slider.value = 1; update(); setTimeout(roll, 900); }, key(k) { if (k.toLowerCase() === "r") roll(); } }); }
+
+/* ---------------------------------------------------------------- 8 the model as a function */
+{ const svg = $("sweepSvg"), W = 700, H = 380, L = 62, R = 18, T = 20, B = 52;
+  const tabs = [
+    { b: "steering, from the text", s: D.sweeps.aim, x: 0, y: 2, xl: "aim_angle (degrees, - = left)", yl: "steering",
+      h: "Inside ±15 degrees: exactly aim / 20.", t: "At -20 degrees it answered the example from its instructions. At 20 and 25 degrees it did not steer at all. Smooth in places, broken in others." },
+    { b: "steering, from JSON", s: D.sweeps.aimJson, x: 0, y: 2, xl: "aim_angle (degrees), the numbers as JSON", yl: "steering",
+      h: "Without the words, it falls apart.", t: "Right below -10, but on the right side it often steers left. And the throttle was 0.5, the example, in all 17 answers." },
+    { b: "throttle, from the text", s: D.sweeps.speed, x: 0, y: 1, xl: "speed (m/s); the safe speed is 31.1", yl: "throttle",
+      h: "It follows the verdict.", t: "Accelerate below 31.1, brake above: because code wrote \"BELOW it: accelerate\" or \"ABOVE it: brake\". At 30 m/s: the example again." },
+    { b: "throttle, from JSON", s: D.sweeps.speedJson, x: 0, y: 1, xl: "speed (m/s) as JSON; the safe speed is 31.1", yl: "throttle",
+      h: "Comparing two numbers itself: wrong.", t: "With speed 10 and safe_speed 31.1 in front of it, it brakes. The comparison is code's job." } ];
+  const btns = $("sweepBtns"); let sel = 0, timers = [];
+  tabs.forEach((tb, i) => { const b = el("button", "btn", tb.b); b.onclick = () => pick(i); btns.appendChild(b); });
+  function pick(i) { sel = i; timers.forEach(clearTimeout); timers = []; [...btns.children].forEach((b, j) => b.classList.toggle("on", j === i));
+    const tb = tabs[i], xs = tb.s.rule.map(r => r[0]), x0 = Math.min(...xs), x1 = Math.max(...xs);
+    const X = v => L + (v - x0) / (x1 - x0) * (W - L - R), Y = v => T + (1.1 - v) / 2.2 * (H - T - B);
+    svg.innerHTML = "";
+    [-1, -0.5, 0, 0.5, 1].forEach(v => { svg.appendChild(svgEl("line", { class: v === 0 ? "axis" : "gridl", x1: L, x2: W - R, y1: Y(v), y2: Y(v) }));
+      svg.appendChild(svgEl("text", { x: L - 10, y: Y(v) + 5, "text-anchor": "end", "font-size": 14, style: "fill:#5b606b" }, v)); });
+    xs.forEach((v, j) => { if (j % 2 === 0) svg.appendChild(svgEl("text", { x: X(v), y: H - B + 22, "text-anchor": "middle", "font-size": 14, style: "fill:#5b606b" }, v)); });
+    svg.appendChild(svgEl("text", { x: (L + W - R) / 2, y: H - 8, "text-anchor": "middle", "font-size": 15, style: "fill:#5b606b" }, tb.xl));
+    svg.appendChild(svgEl("text", { x: 14, y: T + 4, "font-size": 15, style: "fill:#5b606b" }, tb.yl));
+    svg.appendChild(svgEl("polyline", { points: tb.s.rule.map(r => `${X(r[0])},${Y(r[tb.y])}`).join(" "), fill: "none", stroke: "#5b606b", "stroke-width": 2.5, "stroke-dasharray": "7 6" }));
+    const path = svgEl("polyline", { points: "", fill: "none", stroke: "#f47230", "stroke-width": 1.6, opacity: .55 }); svg.appendChild(path);
+    const pts = [];
+    tb.s.asked.forEach((a, j) => timers.push(setTimeout(() => {
+      const cx = X(a[0]), cy = Y(a[tb.y]); pts.push(`${cx},${cy}`); path.setAttribute("points", pts.join(" "));
+      svg.appendChild(svgEl("circle", { cx, cy, r: 7, fill: "#f47230", stroke: "#fff", "stroke-width": 2 }));
+      if (Math.abs(a[1] - 0.5) < 1e-6 && Math.abs(a[2] + 0.2) < 1e-6) svg.appendChild(svgEl("circle", { cx, cy, r: 13, fill: "none", stroke: "#dc3c3d", "stroke-width": 2.5 }));
+    }, 250 + j * 150)));
+    $("sweepHead").textContent = tb.h; $("sweepText").textContent = tb.t; }
+  hook("sSweep", { enter() { pick(0); }, leave() { timers.forEach(clearTimeout); }, key(k) { if (k >= "1" && k <= "4") pick(+k - 1); } }); }
+
+/* ---------------------------------------------------------------- 9 four writers */
+{ const W = D.writers, list = $("writerList"); let sel = 0, timer = 0;
+  const explain = { "explained": "The course text: numbers, units, signs, and what they mean.", "bare numbers": "Only what the car measures. No safe speed, no advice.",
+    "JSON": "The numbers of the explained text. Not one word.", "words only": "No numbers at all: code turned them into words." };
+  W.names.forEach((n, i) => { const c = el("div", "card", ""); c.style.cssText = "padding:12px 18px; margin-bottom:10px; cursor:pointer; transition:border-color .25s, background .25s";
+    const r = W.runs.map(run => run[n]);
+    c.innerHTML = `<div style="display:flex; justify-content:space-between; align-items:baseline"><b style="font-size:22px">${n}</b><span class="soft small">2 runs, 8 moments each</span></div>` +
+      [["throttle right", 0], ["steering right", 1]].map(([label, k]) => `<div class="bar" style="grid-template-columns:150px 1fr 90px; margin:6px 0 0; font-size:17px"><span style="color:#5b606b">${label}</span>` +
+        `<span class="trk" style="height:20px; display:flex; gap:3px; background:none">${r.map(x => `<span class="trk" style="flex:1; height:20px"><span class="fill" data-w="${x[k] / x[2]}" style="background:${k ? "#257de0" : "#f47230"}"></span></span>`).join("")}</span>` +
+        `<span class="pct">${r.map(x => x[k]).join(" and ")} of 8</span></div>`).join("");
+    c.onclick = () => { clearInterval(timer); pick(i); }; list.appendChild(c); });
+  function pick(i) { sel = i; [...list.children].forEach((c, j) => { c.style.borderColor = j === i ? "#15171c" : ""; c.style.background = j === i ? "#fff4ec" : ""; });
+    const n = W.names[i]; $("writerHead").textContent = `"${n}": one of the eight moments`; $("writerShow").textContent = W.examples[n]; $("writerText").textContent = explain[n]; }
+  hook("sWriters", { enter() { pick(0); list.querySelectorAll(".fill").forEach(f => { f.style.width = 0; setTimeout(() => f.style.width = (100 * f.dataset.w) + "%", 80); });
+      clearInterval(timer); timer = setInterval(() => pick((sel + 1) % W.names.length), 4500); }, leave() { clearInterval(timer); } }); }
+
+/* ---------------------------------------------------------------- 10 the way back */
+{ const why = ["", "the words around the JSON are ignored", "clipped to the limits", "\"full\" is not a number: throttle 0", "a missing number becomes 0", "no JSON: the rule decides this tick"];
+  const table = $("backTable"); let timers = [];
+  const rows = D.messy.map(([text, got], i) => { const tr = el("tr", "hide");
+    tr.innerHTML = `<td class="mono">${esc(text)}</td><td class="mono" style="font-weight:700">${got ? `(${got[0].toFixed(1)}, ${got[1].toFixed(2)})` : "None"}</td><td class="soft">${why[i]}</td>`;
+    table.appendChild(tr); return tr; });
+  hook("sBack", { enter() { timers.forEach(clearTimeout); rows.forEach(r => r.className = "hide");
+      rows.forEach((r, i) => timers.push(setTimeout(() => { rows.forEach(x => x.classList.remove("now")); r.className = "now"; }, 400 + i * 1100)));
+      timers.push(setTimeout(() => rows.forEach((r, i) => r.className = i === 3 ? "now" : ""), 400 + rows.length * 1100)); },
+    leave() { timers.forEach(clearTimeout); } }); }
+
+/* ---------------------------------------------------------------- 11 eyes on the road */
+{ const V = setup($("cvEyes")); let shown = -1;
+  hook("sEyes", player(now => { road(V); const { row } = drawCar(V, D.lap, Math.min(now, lapEnd));
+    if (row.tick !== shown) { shown = row.tick;
+      const ahead = row.seen[2], left = (row.seen[0] + row.seen[1]) / 2, right = (row.seen[3] + row.seen[4]) / 2;
+      let t = `speed ${row.speed.toFixed(1)} m/s\ndistance sensors (metres of road before the edge):\n`;
+      row.seen.forEach((d, k) => t += `  ${sensorName(SENSORS[k]).padEnd(9)} ${d.toFixed(1).padStart(5)}\n`);
+      const side = Math.abs(right - left) < 1 ? "both sides about the same: steer straight" : `more road to the ${right > left ? "RIGHT" : "LEFT"}: steer ${right > left ? "right" : "left"}`;
+      const gap = row.speed - ahead;
+      t += `<span class="hl">WHAT IT MEANS\n- ${side}\n- ${ahead.toFixed(1)} m ahead: safe about ${ahead.toFixed(0)} m/s; ${gap > 0 ? "brake" : "accelerate"}</span>`;
+      $("eyesText").innerHTML = t; $("eyesAnswer").textContent = row.raw.replace(/\s+/g, " ");
+      $("eyesClock").textContent = `· ${row.t.toFixed(2)} s · decision ${D.rows.indexOf(row) + 1} of ${D.rows.length}`; }
+    if (now > lapEnd + 2) { shown = -1; return 0; } return now; }, 0.7));
+  $("eyesNote").textContent = `This lap: ${D.lapInfo.time.toFixed(2)} s, clean, ${D.lapInfo.calls} model calls. The rule with the same five numbers: 23.70 s.`; }
+
+/* ---------------------------------------------------------------- 12 the quiz */
+{ const Q = D.quiz, grid = $("quizGrid"); let sel = -1, timer = 0;
+  let head = "<tr><th style='width:290px; text-align:left; cursor:default'></th>";
+  Q.columns.forEach((c, i) => head += `<th data-i="${i}">${c.label}<b>${c.score} of 16</b></th>`);
+  grid.innerHTML = head + "</tr>";
+  Q.situations.forEach((s, r) => { const tr = el("tr"); tr.innerHTML = `<td class="what">${s.what}<small>right: ${s.right}</small></td>` +
+    Q.columns.map((c, i) => { const a = c.answers[r]; const cls = a.v === "yes" ? "yes" : a.v === "both wrong" ? "no" : "half";
+      return `<td class="cell ${cls}" data-i="${i}">${a.th >= 0 ? "+" : ""}${a.th.toFixed(1)} · ${a.st >= 0 ? "+" : ""}${a.st.toFixed(2)}</td>`; }).join("");
+    grid.appendChild(tr); });
+  const notes = ["With awareness: code compared left with right and speed with distance. Every answer right.",
+    "Only the distances: it steered +0.5, to the right, in all eight moments. Its points are luck.",
+    "Awareness, and an example without numbers: right again, and the answers are firmer.",
+    "Only the distances, example without numbers: still lost. The comparison is missing, not the example."];
+  function pick(i) { sel = i; grid.classList.toggle("focus", i >= 0);
+    grid.querySelectorAll("th[data-i]").forEach(th => th.classList.toggle("on", +th.dataset.i === i));
+    grid.querySelectorAll("td.cell").forEach(td => td.classList.toggle("on", +td.dataset.i === i));
+    $("quizNote").textContent = i >= 0 ? notes[i] : "Each cell: throttle · steering. Green = both right, yellow = one right, red = both wrong."; }
+  grid.querySelectorAll("th[data-i]").forEach(th => th.onclick = () => { clearInterval(timer); pick(+th.dataset.i === sel ? -1 : +th.dataset.i); });
+  hook("sQuiz", { enter() { pick(-1); clearInterval(timer); let n = -1; timer = setInterval(() => { n = (n + 1) % 4; pick(n); }, 4000); }, leave() { clearInterval(timer); },
+    key(k) { if (k >= "1" && k <= "4") { clearInterval(timer); pick(+k - 1); } } }); }
+
+/* ---------------------------------------------------------------- 13 numbers leak */
+{ const table = $("anchorTable"); let timers = [];
+  table.innerHTML = "<tr><th>the moment</th><th>the model answered</th></tr>";
+  const rows = D.anchor.map(([what, ans]) => { const tr = el("tr", "hide");
+    tr.innerHTML = `<td style="font-size:18px">${what}</td><td class="mono" style="font-size:17px; color:#a8430f">${esc(ans)}</td>`; table.appendChild(tr); return tr; });
+  hook("sAnchor", { enter() { timers.forEach(clearTimeout); rows.forEach(r => r.className = "hide");
+      rows.forEach((r, i) => timers.push(setTimeout(() => r.className = "", 300 + i * 450))); }, leave() { timers.forEach(clearTimeout); } }); }
+
+fit();
+go(Math.max(0, (parseInt(location.hash.slice(1)) || 1) - 1));
+</script>
+</body>
+</html>
